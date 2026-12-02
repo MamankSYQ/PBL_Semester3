@@ -52,9 +52,9 @@ $u = require_role('Kasir');
                     <p class="field-error" id="customer-name-error" aria-live="polite"></p>
                   </div>
                   <div class="form-field">
-                    <label for="customer-phone">Nomor Telepon</label>
-                    <input id="customer-phone" name="customerPhone" type="tel" placeholder="Masukkan Nomor Telepon" autocomplete="tel" />
-                    <p class="field-error" id="customer-phone-error" aria-live="polite"></p>
+                    <label for="customer-email">Email</label>
+                    <input id="customer-email" name="customerEmail" type="email" placeholder="Masukkan Email" autocomplete="email" maxlength="255" />
+                    <p class="field-error" id="customer-email-error" aria-live="polite"></p>
                   </div>
                 </div>
               </section>
@@ -152,7 +152,7 @@ $u = require_role('Kasir');
               <div class="receipt-divider"></div>
               <div class="receipt-details receipt-customer-details">
                 <div><span>Pelanggan</span><strong id="result-customer">-</strong></div>
-                <div><span>Nomor telepon</span><strong id="receipt-phone">-</strong></div>
+                <div><span>Email</span><strong id="receipt-email">-</strong></div>
                 <div><span>Nomor plat</span><strong id="receipt-plate">-</strong></div>
                 <div><span>Jenis kendaraan</span><strong id="result-vehicle">-</strong></div>
               </div>

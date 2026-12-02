@@ -89,6 +89,12 @@ function valid_daily_wage($value, bool $requiredForEmployee = false): int {
   if ($requiredForEmployee && $wage < 1) throw new UserError('Gaji harian Kasir/Petugas wajib diisi dan harus lebih dari 0.');
   return $wage;
 }
+function valid_email($v, bool $required = true): string {
+  $e = strtolower(trim((string)$v));
+  if ($e === '') { if ($required) throw new UserError('Email wajib diisi.'); return ''; }
+  if (strlen($e) > 255 || !filter_var($e, FILTER_VALIDATE_EMAIL)) throw new UserError('Format email tidak valid.');
+  return $e;
+}
 function hhmm_ok(?string $v, string $label): string {
   if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v)) throw new UserError("$label tidak valid.");
   return $v;
@@ -247,8 +253,8 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
         $n = 1 + (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
         $idAnt = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
       }
-      $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, no_telepon) VALUES (?,?)',
-                      [$nama, trim($r['customerPhone'] ?? '')], 'id_pelanggan');
+      $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, email) VALUES (?,?)',
+                      [$nama, valid_email($r['customerEmail'] ?? null)], 'id_pelanggan');
       $idKen = ins_id($db, 'INSERT INTO kendaraan (id_pelanggan, id_antrean, nomor_plat, jenis_kendaraan) VALUES (?,?,?,?)',
                       [$idPel, $idAnt, $plat, $jenis], 'id_kendaraan');
       // nomor urut transaksi harian (format TRX-YYYYMMDD-NNN), dikunci agar tidak kembar
@@ -271,7 +277,9 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
       $st->execute([$id]); $t = $st->fetch() ?: throw new UserError('Transaksi tidak ditemukan.');
       $siblings = [];
       if (in_array('serviceStatus', $ch, true)) { antrean_set_status($db, (int)$t['id_antrean'], (string)$r['serviceStatus']); $siblings = hy_transactions($db, null, (int)$t['id_antrean']); }
-      upd($db, 'pelanggan', 'id_pelanggan', (int)$t['id_pelanggan'], pick($op, ['customerName' => 'nama_pelanggan', 'customerPhone' => 'no_telepon']));
+      $pc = pick($op, ['customerName' => 'nama_pelanggan', 'customerEmail' => 'email']);
+      if (isset($pc['email'])) $pc['email'] = valid_email($pc['email']);
+      upd($db, 'pelanggan', 'id_pelanggan', (int)$t['id_pelanggan'], $pc);
       $kc = pick($op, ['plateNumber' => 'nomor_plat', 'vehicleType' => 'jenis_kendaraan']);
       if (isset($kc['nomor_plat'])) $kc['nomor_plat'] = strtoupper(need_text($kc['nomor_plat'], 'Nomor plat'));
       upd($db, 'kendaraan', 'id_kendaraan', (int)$t['id_kendaraan'], $kc);

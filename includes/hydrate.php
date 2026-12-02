@@ -36,7 +36,7 @@ function hy_shifts(PDO $db, ?int $id = null): array {
 }
 // Status pengerjaan dibaca dari antrean, jadi semua kendaraan di nomor antrean yang sama menampilkan status yang sama.
 function hy_transactions(PDO $db, ?int $id = null, ?int $antrean = null): array {
-  $st = $db->prepare("SELECT t.*, a.nomor_antrean, a.status_antrean, k.nomor_plat, k.jenis_kendaraan, p.nama_pelanggan, p.no_telepon,
+  $st = $db->prepare("SELECT t.*, a.nomor_antrean, a.status_antrean, k.nomor_plat, k.jenis_kendaraan, p.nama_pelanggan, p.email,
       (SELECT l.nama_layanan FROM detail_transaksi d JOIN layanan l ON l.id_layanan = d.id_layanan
         WHERE d.id_transaksi = t.id_transaksi AND d.deleted_at IS NULL ORDER BY d.id_detail_transaksi LIMIT 1) AS layanan
     FROM transaksi t JOIN antrean a ON a.id_antrean = t.id_antrean JOIN kendaraan k ON k.id_kendaraan = t.id_kendaraan
@@ -46,7 +46,7 @@ function hy_transactions(PDO $db, ?int $id = null, ?int $antrean = null): array 
   return array_map(function ($r) {
     $o = ['id' => (string)$r['id_transaksi'], 'transactionNumber' => $r['no_transaksi'],
       'queueNumber' => 'A' . str_pad((string)$r['nomor_antrean'], 2, '0', STR_PAD_LEFT), 'customerName' => $r['nama_pelanggan'],
-      'customerPhone' => (string)$r['no_telepon'], 'plateNumber' => $r['nomor_plat'], 'vehicleType' => $r['jenis_kendaraan'],
+      'customerEmail' => (string)($r['email'] ?? ''), 'plateNumber' => $r['nomor_plat'], 'vehicleType' => $r['jenis_kendaraan'],
       'service' => (string)$r['layanan'], 'price' => (int)$r['total_harga'], 'serviceStatus' => $r['status_antrean'],
       'paymentStatus' => $r['status_pembayaran'], 'createdAt' => iso($r['tanggal_transaksi'], $r['waktu_transaksi'])];
     if ($r['metode_pembayaran']) $o['paymentMethod'] = $r['metode_pembayaran'];

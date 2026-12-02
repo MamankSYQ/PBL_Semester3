@@ -104,7 +104,7 @@ $u = require_role('Kasir');
         <div><dt>Nomor Antrean</dt><dd id="detail-queue">-</dd></div>
         <div><dt>Nomor Transaksi</dt><dd id="detail-transaction">-</dd></div>
         <div><dt>Pelanggan</dt><dd id="detail-customer">-</dd></div>
-        <div><dt>Nomor Telepon</dt><dd id="detail-phone">-</dd></div>
+        <div><dt>Email</dt><dd id="detail-email">-</dd></div>
         <div><dt>Kendaraan</dt><dd id="detail-vehicle">-</dd></div>
         <div><dt>Nomor Plat</dt><dd id="detail-plate">-</dd></div>
         <div><dt>Layanan</dt><dd id="detail-service">-</dd></div>
@@ -134,7 +134,7 @@ $u = require_role('Kasir');
       </div>
       <div class="queue-edit-grid">
         <div class="queue-edit-field"><label for="edit-customer">Nama Pelanggan</label><input id="edit-customer" type="text" autocomplete="name" required /></div>
-        <div class="queue-edit-field"><label for="edit-phone">Nomor Telepon</label><input id="edit-phone" type="tel" autocomplete="tel" required /></div>
+        <div class="queue-edit-field"><label for="edit-email">Email</label><input id="edit-email" type="email" autocomplete="email" maxlength="255" required /></div>
         <div class="queue-edit-field"><label for="edit-plate">Nomor Plat</label><input id="edit-plate" type="text" autocapitalize="characters" required /></div>
         <div class="queue-edit-field"><label for="edit-vehicle">Jenis Kendaraan</label><select id="edit-vehicle"><option value="Mobil">Mobil</option><option value="Motor">Motor</option></select></div>
         <div class="queue-edit-field"><label for="edit-service">Layanan</label><select id="edit-service" required></select></div>

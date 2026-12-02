@@ -1,5 +1,5 @@
 <?php
-// POST api/transaksi.php {nama, telepon, plat, jenis, id_layanan, [id_antrean]}   (Versi PostgreSQL)
+// POST api/transaksi.php {nama, email, plat, jenis, id_layanan, [id_antrean]}   (Versi PostgreSQL)
 //   - id_antrean kosong  → buat nomor antrean baru (urut per hari)
 //   - id_antrean diisi   → kendaraan tambahan memakai nomor antrean yang sama; statusnya ikut antrean itu
 require __DIR__ . '/../includes/auth.php';
@@ -7,6 +7,8 @@ $u = api_guard(['Kasir'], true);
 $in = body(); $db = db();
 $nama = trim($in['nama'] ?? ''); $plat = strtoupper(trim($in['plat'] ?? ''));
 if ($nama === '' || $plat === '' || empty($in['id_layanan'])) json_out(['error' => 'Data belum lengkap'], 422);
+$email = strtolower(trim((string)($in['email'] ?? '')));
+if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out(['error' => 'Email tidak valid'], 422);
 
 // PostgreSQL: ambil ID baru lewat RETURNING (pengganti lastInsertId()).
 function ins_id(PDO $db, string $sql, array $params, string $pk): int {
@@ -31,8 +33,8 @@ try {
     $n = (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) + 1 FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
     $idAntrean = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
   }
-  $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, no_telepon) VALUES (?, ?)',
-                  [$nama, trim($in['telepon'] ?? '')], 'id_pelanggan');
+  $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, email) VALUES (?, ?)',
+                  [$nama, $email], 'id_pelanggan');
   $idKend = ins_id($db, 'INSERT INTO kendaraan (id_pelanggan, id_antrean, nomor_plat, jenis_kendaraan) VALUES (?,?,?,?)',
                    [$idPel, $idAntrean, $plat, $layanan['jenis_kendaraan']], 'id_kendaraan');
 
@@ -40,7 +42,7 @@ try {
   // dengan transaksi lain, dan dikunci per hari.
   $db->query("SELECT pg_advisory_xact_lock(hashtext('trx_' || CURRENT_DATE::text))");
   $urut = 1 + (int)$db->query("SELECT COALESCE(MAX(CAST(SPLIT_PART(no_transaksi, '-', 3) AS INTEGER)), 0) FROM transaksi
-                               WHERE tanggal_transaksi = CURRENT_DATE AND deleted_at IS NULL AND no_transaksi ~ '^TRX-[0-9]{8}-[0-9]+'")->fetchColumn();
+  WHERE tanggal_transaksi = CURRENT_DATE AND deleted_at IS NULL AND no_transaksi ~ '^TRX-[0-9]{8}-[0-9]+'")->fetchColumn();
   $noTrx = 'TRX-' . date('Ymd') . '-' . str_pad((string)$urut, 3, '0', STR_PAD_LEFT);
   $idTrx = ins_id($db,
     'INSERT INTO transaksi (no_transaksi, id_kendaraan, id_antrean, id_karyawan, tanggal_transaksi, waktu_transaksi, total_harga)

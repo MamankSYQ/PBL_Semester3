@@ -329,6 +329,9 @@ function isValidServiceStatusTransition(currentStatus, nextStatus) {
 }
 
 // Satu format Rupiah untuk seluruh aplikasi, contoh: Rp 30.000 dan -Rp 20.000.
+// Email pelanggan: pemeriksaan format dasar (server memeriksa ulang dengan FILTER_VALIDATE_EMAIL).
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function formatCurrency(value) {
   const amount = Number(value) || 0;
   const sign = amount < 0 ? "-" : "";
@@ -735,12 +738,12 @@ function setupTransactionForm() {
 
   const inputs = {
     customerName: document.querySelector("#customer-name"),
-    customerPhone: document.querySelector("#customer-phone"),
+    customerEmail: document.querySelector("#customer-email"),
     plateNumber: document.querySelector("#plate-number"),
   };
   const errors = {
     customerName: document.querySelector("#customer-name-error"),
-    customerPhone: document.querySelector("#customer-phone-error"),
+    customerEmail: document.querySelector("#customer-email-error"),
     plateNumber: document.querySelector("#plate-number-error"),
     vehicleType: document.querySelector("#vehicle-type-error"),
     service: document.querySelector("#service-error"),
@@ -807,7 +810,7 @@ function setupTransactionForm() {
     let hasError = false;
     const requiredFields = [
       ["customerName", "Nama pelanggan wajib diisi."],
-      ["customerPhone", "Nomor telepon wajib diisi."],
+      ["customerEmail", "Email wajib diisi."],
       ["plateNumber", "Nomor plat wajib diisi."],
     ];
 
@@ -817,6 +820,10 @@ function setupTransactionForm() {
         hasError = true;
       }
     });
+    if (inputs.customerEmail.value.trim() && (inputs.customerEmail.value.trim().length > 255 || !EMAIL_PATTERN.test(inputs.customerEmail.value.trim()))) {
+      errors.customerEmail.textContent = "Format email tidak valid.";
+      hasError = true;
+    }
     if (!vehicleTypeInput.value) {
       errors.vehicleType.textContent = "Jenis kendaraan wajib dipilih.";
       hasError = true;
@@ -835,7 +842,7 @@ function setupTransactionForm() {
       transactionNumber: getTransactionNumber(transactions),
       queueNumber: getNextNumber("queueNumber", transactions, baseDashboardData.queue),
       customerName: inputs.customerName.value.trim(),
-      customerPhone: inputs.customerPhone.value.trim(),
+      customerEmail: inputs.customerEmail.value.trim().toLowerCase(),
       plateNumber: inputs.plateNumber.value.trim().toUpperCase(),
       vehicleType: vehicleTypeInput.value,
       service: service.name,
@@ -897,7 +904,7 @@ function setupQueuePage() {
   const editSave = document.querySelector("#queue-edit-save");
   const editNotice = document.querySelector("#queue-edit-notice");
   const editCustomer = document.querySelector("#edit-customer");
-  const editPhone = document.querySelector("#edit-phone");
+  const editEmail = document.querySelector("#edit-email");
   const editPlate = document.querySelector("#edit-plate");
   const editVehicle = document.querySelector("#edit-vehicle");
   const editService = document.querySelector("#edit-service");
@@ -1013,7 +1020,7 @@ function setupQueuePage() {
       "detail-queue": transaction.queueNumber,
       "detail-transaction": transaction.transactionNumber,
       "detail-customer": transaction.customerName,
-      "detail-phone": transaction.customerPhone,
+      "detail-email": transaction.customerEmail,
       "detail-vehicle": transaction.vehicleType,
       "detail-plate": transaction.plateNumber,
       "detail-service": transaction.service,
@@ -1053,14 +1060,14 @@ function setupQueuePage() {
   }
 
   function openEdit(transaction) {
-    if (!editDialog || !editCustomer || !editPhone || !editPlate || !editVehicle || !editService || !editPrice) return;
+    if (!editDialog || !editCustomer || !editEmail || !editPlate || !editVehicle || !editService || !editPrice) return;
     if (transaction.paymentStatus === "Lunas") {
       window.alert("Transaksi yang sudah Lunas tidak dapat diedit.");
       return;
     }
     editingTransactionKey = queueTransactionKey(transaction);
     editCustomer.value = transaction.customerName || "";
-    editPhone.value = transaction.customerPhone || "";
+    editEmail.value = transaction.customerEmail || "";
     editPlate.value = transaction.plateNumber || "";
     editVehicle.value = transaction.vehicleType === "Motor" ? "Motor" : "Mobil";
     updateEditServiceOptions(transaction.service || "");
@@ -1089,12 +1096,16 @@ function setupQueuePage() {
   }
 
   function saveEdit() {
-    if (!editingTransactionKey || !editCustomer || !editPhone || !editPlate || !editVehicle || !editService) return;
+    if (!editingTransactionKey || !editCustomer || !editEmail || !editPlate || !editVehicle || !editService) return;
     const customerName = editCustomer.value.trim();
-    const customerPhone = editPhone.value.trim();
+    const customerEmail = editEmail.value.trim().toLowerCase();
     const plateNumber = editPlate.value.trim().toUpperCase();
-    if (!customerName || !customerPhone || !plateNumber || !editService.value) {
-      if (editNotice) editNotice.textContent = "Lengkapi nama pelanggan, nomor telepon, nomor plat, dan layanan.";
+    if (!customerName || !customerEmail || !plateNumber || !editService.value) {
+      if (editNotice) editNotice.textContent = "Lengkapi nama pelanggan, email, nomor plat, dan layanan.";
+      return;
+    }
+    if (customerEmail.length > 255 || !EMAIL_PATTERN.test(customerEmail)) {
+      if (editNotice) editNotice.textContent = "Format email tidak valid.";
       return;
     }
     const transactions = getTransactions();
@@ -1113,7 +1124,7 @@ function setupQueuePage() {
       return;
     }
     transaction.customerName = customerName;
-    transaction.customerPhone = customerPhone;
+    transaction.customerEmail = customerEmail;
     transaction.plateNumber = plateNumber;
     transaction.vehicleType = editVehicle.value;
     transaction.service = selectedService.name;
@@ -1240,7 +1251,7 @@ function setupTransactionHistory() {
       "history-detail-transaction": transaction.transactionNumber,
       "history-detail-queue": transaction.queueNumber,
       "history-detail-customer": transaction.customerName,
-      "history-detail-phone": transaction.customerPhone,
+      "history-detail-email": transaction.customerEmail,
       "history-detail-plate": transaction.plateNumber,
       "history-detail-vehicle": transaction.vehicleType,
       "history-detail-service": transaction.service,
@@ -1290,7 +1301,7 @@ function setupTransactionHistory() {
       "history-receipt-transaction-date": formatDateTime(transaction.createdAt),
       "history-receipt-paid-date": transaction.paidAt ? formatDateTime(transaction.paidAt) : "-",
       "history-receipt-customer": transaction.customerName || "-",
-      "history-receipt-phone": transaction.customerPhone || "-",
+      "history-receipt-email": transaction.customerEmail || "-",
       "history-receipt-plate": transaction.plateNumber || "-",
       "history-receipt-vehicle": transaction.vehicleType || "-",
       "history-receipt-service": transaction.service || "-",
@@ -1542,7 +1553,7 @@ function setupPaymentPage() {
       "receipt-transaction-date": safeDateTime(transaction.createdAt),
       "receipt-paid-date": safeDateTime(transaction.paidAt),
       "receipt-customer": transaction.customerName || "-",
-      "receipt-phone": transaction.customerPhone || "-",
+      "receipt-email": transaction.customerEmail || "-",
       "receipt-plate": transaction.plateNumber || "-",
       "receipt-vehicle": transaction.vehicleType || "-",
       "receipt-queue-number": transaction.queueNumber || "-",
@@ -1926,7 +1937,7 @@ function setupOwnerTransactionReport() {
     }).length;
   };
   const setDetail = (transaction) => {
-    const detail = { "owner-report-detail-transaction": transaction.transactionNumber, "owner-report-detail-queue": transaction.queueNumber, "owner-report-detail-customer": transaction.customerName, "owner-report-detail-phone": transaction.customerPhone, "owner-report-detail-plate": transaction.plateNumber, "owner-report-detail-vehicle": transaction.vehicleType, "owner-report-detail-service": transaction.service, "owner-report-detail-price": formatCurrency(transaction.price), "owner-report-detail-service-status": transaction.serviceStatus, "owner-report-detail-payment-status": transaction.paymentStatus, "owner-report-detail-payment-method": transaction.paymentMethod || "-", "owner-report-detail-created-at": formatDateTime(transaction.createdAt) };
+    const detail = { "owner-report-detail-transaction": transaction.transactionNumber, "owner-report-detail-queue": transaction.queueNumber, "owner-report-detail-customer": transaction.customerName, "owner-report-detail-email": transaction.customerEmail, "owner-report-detail-plate": transaction.plateNumber, "owner-report-detail-vehicle": transaction.vehicleType, "owner-report-detail-service": transaction.service, "owner-report-detail-price": formatCurrency(transaction.price), "owner-report-detail-service-status": transaction.serviceStatus, "owner-report-detail-payment-status": transaction.paymentStatus, "owner-report-detail-payment-method": transaction.paymentMethod || "-", "owner-report-detail-created-at": formatDateTime(transaction.createdAt) };
     Object.entries(detail).forEach(([id, value]) => { document.querySelector(`#${id}`).textContent = value || "-"; });
     if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", "");
   };
@@ -3078,7 +3089,7 @@ function setupPetugasDashboard() {
       "petugas-detail-queue": transaction.queueNumber,
       "petugas-detail-transaction": transaction.transactionNumber,
       "petugas-detail-customer": transaction.customerName,
-      "petugas-detail-phone": transaction.customerPhone,
+      "petugas-detail-email": transaction.customerEmail,
       "petugas-detail-plate": transaction.plateNumber,
       "petugas-detail-vehicle": transaction.vehicleType,
       "petugas-detail-service": transaction.service,
@@ -4186,7 +4197,7 @@ setupMasterPage();
     setText("#result-price", currency(transaction.price));
     setText("#receipt-date", formatReceiptDate(transaction.createdAt));
     setText("#receipt-cashier", "Kasir");
-    setText("#receipt-phone", transaction.customerPhone || "-");
+    setText("#receipt-email", transaction.customerEmail || "-");
     setText("#receipt-plate", transaction.plateNumber || "-");
     setText("#receipt-service-price", currency(transaction.price));
     setText("#receipt-service-detail", `1 × ${currency(transaction.price)}`);

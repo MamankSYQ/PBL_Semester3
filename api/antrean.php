@@ -9,7 +9,7 @@ $u = api_guard(['Kasir', 'Petugas', 'Admin', 'Owner'], $method === 'POST');
 if ($method === 'GET') {
   $sql = "SELECT a.id_antrean, a.nomor_antrean, a.status_antrean, a.waktu_masuk, a.waktu_mulai, a.waktu_selesai,
                  a.waktu_perubahan_terakhir, k.id_kendaraan, k.nomor_plat, k.jenis_kendaraan,
-                 p.nama_pelanggan, p.no_telepon, t.id_transaksi, t.no_transaksi, t.total_harga, t.status_pembayaran,
+                 p.nama_pelanggan, p.email, t.id_transaksi, t.no_transaksi, t.total_harga, t.status_pembayaran,
                  GROUP_CONCAT(l.nama_layanan SEPARATOR ', ') AS layanan
           FROM antrean a
           JOIN transaksi t ON t.id_antrean = a.id_antrean AND t.deleted_at IS NULL

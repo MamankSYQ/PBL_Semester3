@@ -131,7 +131,7 @@ $u = require_role('Kasir');
         <div><span>Nomor Transaksi</span><strong id="history-detail-transaction">-</strong></div>
         <div><span>Nomor Antrean</span><strong id="history-detail-queue">-</strong></div>
         <div><span>Nama Pelanggan</span><strong id="history-detail-customer">-</strong></div>
-        <div><span>Nomor Telepon</span><strong id="history-detail-phone">-</strong></div>
+        <div><span>Email</span><strong id="history-detail-email">-</strong></div>
         <div><span>Nomor Plat</span><strong id="history-detail-plate">-</strong></div>
         <div><span>Jenis Kendaraan</span><strong id="history-detail-vehicle">-</strong></div>
         <div><span>Layanan</span><strong id="history-detail-service">-</strong></div>
@@ -163,7 +163,7 @@ $u = require_role('Kasir');
             <div class="history-receipt-transaction-only"><span>Kasir</span><strong>Kasir</strong></div>
             <div class="history-receipt-payment-only" hidden><span>Tanggal Pembayaran</span><strong id="history-receipt-paid-date">-</strong></div>
             <div><span>Pelanggan</span><strong id="history-receipt-customer">-</strong></div>
-            <div><span>No. Telepon</span><strong id="history-receipt-phone">-</strong></div>
+            <div><span>Email</span><strong id="history-receipt-email">-</strong></div>
             <div><span>No. Plat</span><strong id="history-receipt-plate">-</strong></div>
             <div><span>Kendaraan</span><strong id="history-receipt-vehicle">-</strong></div>
           </div>
