@@ -1,5 +1,5 @@
 <?php
-// POST api/transaksi.php {nama, email, plat, jenis, id_layanan, [id_antrean]}   (Versi PostgreSQL)
+// POST api/transaksi.php {nama, telepon, email, plat, jenis, id_layanan, [id_antrean]}   (Versi PostgreSQL)
 //   - id_antrean kosong  → buat nomor antrean baru (urut per hari)
 //   - id_antrean diisi   → kendaraan tambahan memakai nomor antrean yang sama; statusnya ikut antrean itu
 require __DIR__ . '/../includes/auth.php';
@@ -9,6 +9,8 @@ $nama = trim($in['nama'] ?? ''); $plat = strtoupper(trim($in['plat'] ?? ''));
 if ($nama === '' || $plat === '' || empty($in['id_layanan'])) json_out(['error' => 'Data belum lengkap'], 422);
 $email = strtolower(trim((string)($in['email'] ?? '')));
 if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out(['error' => 'Email tidak valid'], 422);
+$telepon = trim((string)($in['telepon'] ?? ''));
+if ($telepon === '' || mb_strlen($telepon) > 20) json_out(['error' => 'Nomor telepon wajib diisi (maksimal 20 karakter)'], 422);
 
 // PostgreSQL: ambil ID baru lewat RETURNING (pengganti lastInsertId()).
 function ins_id(PDO $db, string $sql, array $params, string $pk): int {
@@ -33,8 +35,8 @@ try {
     $n = (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) + 1 FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
     $idAntrean = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
   }
-  $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, email) VALUES (?, ?)',
-                  [$nama, $email], 'id_pelanggan');
+  $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, no_telepon, email) VALUES (?, ?, ?)',
+                  [$nama, $telepon, $email], 'id_pelanggan');
   $idKend = ins_id($db, 'INSERT INTO kendaraan (id_pelanggan, id_antrean, nomor_plat, jenis_kendaraan) VALUES (?,?,?,?)',
                    [$idPel, $idAntrean, $plat, $layanan['jenis_kendaraan']], 'id_kendaraan');
 

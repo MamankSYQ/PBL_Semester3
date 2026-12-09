@@ -5,6 +5,7 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/hydrate.php';
 require_once __DIR__ . '/../includes/files.php';
+require_once __DIR__ . '/../includes/mailer.php';
 $u = api_guard(['Admin', 'Kasir', 'Petugas'], true);
 $in = body(); $key = (string)($in['key'] ?? ''); $ops = is_array($in['ops'] ?? null) ? $in['ops'] : [];
 $WRITE = ['washupUsers' => ['Admin'], 'washupServices' => ['Admin'], 'washupShifts' => ['Admin'],
@@ -94,6 +95,12 @@ function valid_email($v, bool $required = true): string {
   if ($e === '') { if ($required) throw new UserError('Email wajib diisi.'); return ''; }
   if (strlen($e) > 255 || !filter_var($e, FILTER_VALIDATE_EMAIL)) throw new UserError('Format email tidak valid.');
   return $e;
+}
+function valid_phone($v, bool $required = true): string {
+  $p = trim((string)$v);
+  if ($p === '') { if ($required) throw new UserError('Nomor telepon wajib diisi.'); return ''; }
+  if (mb_strlen($p) > 20) throw new UserError('Nomor telepon maksimal 20 karakter.');
+  return $p;
 }
 function hhmm_ok(?string $v, string $label): string {
   if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v)) throw new UserError("$label tidak valid.");
@@ -228,7 +235,9 @@ function antrean_set_status(PDO $db, int $idAntrean, string $to): void {
                   waktu_mulai   = CASE WHEN ?::text = 'Sedang Dicuci' THEN LOCALTIME(0) ELSE waktu_mulai END,
                   waktu_selesai = CASE WHEN ?::text = 'Selesai' THEN LOCALTIME(0) ELSE waktu_selesai END
                 WHERE id_antrean = ?")->execute([$to, $to, $to, $idAntrean]);
+  if ($to === 'Selesai') $GLOBALS['washup_selesai_antrean'][] = $idAntrean;
 }
+
 function find_layanan(PDO $db, string $nama, string $jenis): array {
   $st = $db->prepare("SELECT * FROM layanan WHERE nama_layanan = ? AND jenis_kendaraan = ? AND deleted_at IS NULL ORDER BY (status_layanan = 'Aktif') DESC LIMIT 1");
   $st->execute([$nama, $jenis]);
@@ -253,8 +262,8 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
         $n = 1 + (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
         $idAnt = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
       }
-      $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, email) VALUES (?,?)',
-                      [$nama, valid_email($r['customerEmail'] ?? null)], 'id_pelanggan');
+      $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, no_telepon, email) VALUES (?,?,?)',
+                      [$nama, valid_phone($r['customerPhone'] ?? null), valid_email($r['customerEmail'] ?? null)], 'id_pelanggan');
       $idKen = ins_id($db, 'INSERT INTO kendaraan (id_pelanggan, id_antrean, nomor_plat, jenis_kendaraan) VALUES (?,?,?,?)',
                       [$idPel, $idAnt, $plat, $jenis], 'id_kendaraan');
       // nomor urut transaksi harian (format TRX-YYYYMMDD-NNN), dikunci agar tidak kembar
@@ -277,7 +286,8 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
       $st->execute([$id]); $t = $st->fetch() ?: throw new UserError('Transaksi tidak ditemukan.');
       $siblings = [];
       if (in_array('serviceStatus', $ch, true)) { antrean_set_status($db, (int)$t['id_antrean'], (string)$r['serviceStatus']); $siblings = hy_transactions($db, null, (int)$t['id_antrean']); }
-      $pc = pick($op, ['customerName' => 'nama_pelanggan', 'customerEmail' => 'email']);
+      $pc = pick($op, ['customerName' => 'nama_pelanggan', 'customerPhone' => 'no_telepon', 'customerEmail' => 'email']);
+      if (isset($pc['no_telepon'])) $pc['no_telepon'] = valid_phone($pc['no_telepon']);
       if (isset($pc['email'])) $pc['email'] = valid_email($pc['email']);
       upd($db, 'pelanggan', 'id_pelanggan', (int)$t['id_pelanggan'], $pc);
       $kc = pick($op, ['plateNumber' => 'nomor_plat', 'vehicleType' => 'jenis_kendaraan']);
@@ -427,6 +437,7 @@ try {
   $handler = 'sync_' . strtolower(substr($key, 6));
   $results = $handler($db, $u, $ops);
   $db->commit();
+  kirim_notifikasi_selesai($db, $GLOBALS['washup_selesai_antrean'] ?? []);
   json_out(['ok' => true, 'results' => $results]);
 } catch (UserError $e) {
   $db->rollBack(); json_out(['error' => $e->getMessage()], 422);

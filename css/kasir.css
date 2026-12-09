@@ -4204,3 +4204,7 @@ body.kasir-dashboard-page .dashboard-main {
   position: relative !important;
   z-index: 1 !important;
 }
+
+/* Email pelanggan: satu baris penuh di bawah nama dan nomor telepon. */
+.kasir-transaction-page .form-grid > .form-field-wide { grid-column: 1 / -1; }
+body.kasir-queue-page .queue-edit-grid > .queue-edit-field-wide { grid-column: 1 / -1 !important; }

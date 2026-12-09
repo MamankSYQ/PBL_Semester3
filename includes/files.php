@@ -65,6 +65,24 @@ function storage_bucket(): string {
 }
 
 /**
+ * Driver penyimpanan. Bawaan: Neon (S3). Untuk pengembangan lokal tanpa kunci Neon,
+ * isi 'STORAGE_DRIVER' => 'local' di config/config.local.php; file disimpan di folder uploads/.
+ * Jangan dipakai di production (disk Render tidak permanen).
+ */
+function storage_driver(): string {
+    $driver = cfg()['STORAGE_DRIVER'] ?? (getenv('STORAGE_DRIVER') ?: '');
+    return $driver === 'local' ? 'local' : 's3';
+}
+
+/** Path file di disk untuk driver lokal; null jika key tidak sesuai format yang dibuat save_upload(). */
+function storage_local_path(string $key): ?string {
+    if (!preg_match('#^(absensi|nota)/\d{6}/[a-f0-9]{32}\.(jpg|png|webp|pdf)$#', $key)) {
+        return null;
+    }
+    return dirname(__DIR__) . '/uploads/' . $key;
+}
+
+/**
  * Upload foto ke Neon Storage.
  * Mengembalikan object key untuk disimpan di PostgreSQL.
  */
@@ -115,6 +133,17 @@ function save_upload(
     bin2hex(random_bytes(16)) . '.' .
     $allowed[$mime];
 
+    if (storage_driver() === 'local') {
+        $target = storage_local_path($key);
+        if ($target === null
+            || (!is_dir(dirname($target)) && !mkdir(dirname($target), 0775, true))
+            || file_put_contents($target, $bin) === false) {
+            error_log('[Local Storage upload] gagal menulis ' . $key);
+            throw new RuntimeException('Gagal menyimpan file ke folder uploads.');
+        }
+        return $key;
+    }
+
     try {
         storage_client()->putObject([
             'Bucket' => storage_bucket(),
@@ -137,6 +166,11 @@ function storage_file_url(?string $key): string {
 
     if (!$key) {
         return '';
+    }
+
+    if (storage_driver() === 'local') {
+        // Dilayani lewat api/file.php yang mewajibkan login, bukan URL langsung ke folder uploads/.
+        return storage_local_path($key) === null ? '' : root_url() . '/api/file.php?key=' . rawurlencode($key);
     }
 
     try {
