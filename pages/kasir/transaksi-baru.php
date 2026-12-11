@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="kasir-transaction-page kasir-dashboard-page kasir-page" data-role="Kasir" data-page="new-transaction" data-title="Transaksi Kasir" data-footer="Transaksi Baru" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">
@@ -51,9 +51,10 @@ $u = require_role('Kasir');
                     <input id="customer-name" name="customerName" type="text" placeholder="Masukkan Nama Pelanggan" autocomplete="name" />
                     <p class="field-error" id="customer-name-error" aria-live="polite"></p>
                   </div>
-                  <div class="form-field">
+                  <div class="form-field has-suggest">
                     <label for="customer-phone">Nomor Telepon</label>
-                    <input id="customer-phone" name="customerPhone" type="tel" placeholder="Masukkan Nomor Telepon" autocomplete="tel" maxlength="20" />
+                    <input id="customer-phone" name="customerPhone" type="tel" placeholder="Masukkan Nomor Telepon" autocomplete="off" maxlength="20" />
+                    <div class="customer-suggest" id="customer-suggest" role="listbox" aria-label="Pelanggan terdaftar" hidden></div>
                     <p class="field-error" id="customer-phone-error" aria-live="polite"></p>
                   </div>
                   <div class="form-field form-field-wide">
@@ -203,7 +204,7 @@ $u = require_role('Kasir');
         <div data-component="footer"></div>
       </div>
     </div>
-<script src="../../js/components.js"></script>
+<script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js"></script>
 
   </body>

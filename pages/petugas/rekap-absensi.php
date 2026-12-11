@@ -22,7 +22,7 @@ $u = require_role('Petugas');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261122-recap-seven-columns-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261122-recap-seven-columns-v8" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="petugas-page petugas-recap-page" data-role="Petugas" data-page="recap" data-title="Rekap Absensi" data-logout-id="attendance-logout">
     <div class="dashboard-shell">
@@ -97,7 +97,7 @@ $u = require_role('Petugas');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261122-profile-markup-v1"></script>
+    <script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js?v=20261122-recap-four-cards-v9"></script>
   </body>
 </html>

@@ -22,7 +22,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261122-owner-period-filters-v8" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="owner-page owner-employee-page" data-role="Owner" data-page="employees" data-title="Laporan Karyawan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -137,7 +137,7 @@ $u = require_role('Owner');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261122-profile-markup-v1"></script>
+    <script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js?v=20261122-owner-period-filters-v8"></script>
   </body>
 </html>

@@ -226,6 +226,38 @@ function renderFooter(label) {
   return `<footer class="dashboard-footer"><div class="footer-copy"><span class="c-icon-circle" aria-hidden="true">&copy;</span><span id="current-year"></span><span>WASHUP - ${escapeHTML(label)}</span></div><div class="footer-location">Maju Bersama Car Wash 2 · Kota Malang</div></footer>`;
 }
 
+// Menyamakan tepi kiri-kanan footer dengan tepi konten <main> (padding dan lebar maksimum
+// berbeda-beda per halaman dan per ukuran layar). Nilainya dipakai css/compact.css lewat
+// --wu-footer-inset-l / --wu-footer-inset-r sehingga garis dan teks footer selalu lurus dengan
+// kartu di atasnya. Dihitung ulang saat layar berubah ukuran atau sidebar diciutkan.
+function syncFooterInset() {
+  const footer = document.querySelector(".dashboard-footer");
+  const main = document.querySelector("main.dashboard-main");
+  const host = footer ? footer.parentElement : null;
+  if (!footer || !main || !host) return;
+
+  const apply = () => {
+    const mainBox = main.getBoundingClientRect();
+    const hostBox = host.getBoundingClientRect();
+    const style = getComputedStyle(main);
+    const left = Math.max(0, mainBox.left + (parseFloat(style.paddingLeft) || 0) - hostBox.left);
+    const right = Math.max(0, hostBox.right - (mainBox.right - (parseFloat(style.paddingRight) || 0)));
+    const nextLeft = `${Math.round(left * 100) / 100}px`;
+    const nextRight = `${Math.round(right * 100) / 100}px`;
+    if (footer.style.getPropertyValue("--wu-footer-inset-l") !== nextLeft) footer.style.setProperty("--wu-footer-inset-l", nextLeft);
+    if (footer.style.getPropertyValue("--wu-footer-inset-r") !== nextRight) footer.style.setProperty("--wu-footer-inset-r", nextRight);
+  };
+
+  apply();
+  if ("ResizeObserver" in window) {
+    const observer = new ResizeObserver(apply);
+    observer.observe(main);
+    observer.observe(host);
+  } else {
+    window.addEventListener("resize", apply);
+  }
+}
+
 // Mengganti semua placeholder shell sebelum app.js memasang perilaku halaman.
 function mountAppShell() {
   const { role, page, title, logoutId } = document.body.dataset;
@@ -246,6 +278,7 @@ function mountAppShell() {
   sidebar.outerHTML = `${renderSidebar(role, page, logoutId)}${renderSidebarToggle()}`;
   topbar.outerHTML = renderTopbar(title, role);
   footer.outerHTML = renderFooter(footerLabel);
+  syncFooterInset();
   document.body.insertAdjacentHTML("beforeend", `<div class="sidebar-overlay" id="sidebar-overlay" hidden></div>`);
   document.body.insertAdjacentHTML("beforeend", renderProfileEditor());
   mountIcons();

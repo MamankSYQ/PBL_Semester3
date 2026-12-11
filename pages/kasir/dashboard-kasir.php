@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="dashboard-page kasir-dashboard-page kasir-page" data-role="Kasir" data-page="dashboard" data-title="Dashboard Kasir" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">
@@ -110,7 +110,7 @@ $u = require_role('Kasir');
         <div data-component="footer"></div>
       </div>
     </div>
-<script src="../../js/components.js"></script>
+<script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js"></script>
   </body>
 </html>

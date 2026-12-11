@@ -5005,3 +5005,179 @@ function setupProfileEditor() {
 }
 
 setupProfileEditor();
+/* =========================================================
+   MODUL TRANSAKSI BARU — SARAN PELANGGAN LAMA
+   Saat kasir mengetik nomor telepon, tampilkan pelanggan yang pernah terdaftar
+   dengan nomor itu (nama, email, plat). Klik salah satu untuk mengisi form otomatis.
+   Data dari api/pelanggan-cari.php. Tidak mengubah alur simpan transaksi.
+   ========================================================= */
+(() => {
+  "use strict";
+
+  const phoneInput = document.querySelector("#customer-phone");
+  const box = document.querySelector("#customer-suggest");
+  if (!phoneInput || !box || !document.querySelector("#transaction-form")) return;
+
+  const nameInput = document.querySelector("#customer-name");
+  const emailInput = document.querySelector("#customer-email");
+  const plateInput = document.querySelector("#plate-number");
+  const vehicleSelect = document.querySelector("#vehicle-type");
+  const serviceSelect = document.querySelector("#service-select");
+
+  const MIN_DIGITS = 4;
+  let items = [];
+  let activeIndex = -1;
+  let timer = null;
+  let controller = null;
+  let filling = false; // true saat form diisi oleh script ini, agar tidak memicu pencarian ulang
+
+  phoneInput.setAttribute("role", "combobox");
+  phoneInput.setAttribute("aria-autocomplete", "list");
+  phoneInput.setAttribute("aria-controls", box.id);
+  phoneInput.setAttribute("aria-expanded", "false");
+
+  function phoneDigits(value) {
+    return String(value || "").replace(/\D+/g, "");
+  }
+
+  function hide() {
+    box.hidden = true;
+    box.replaceChildren();
+    items = [];
+    activeIndex = -1;
+    phoneInput.setAttribute("aria-expanded", "false");
+    phoneInput.removeAttribute("aria-activedescendant");
+  }
+
+  function setActive(index) {
+    const nodes = box.querySelectorAll(".customer-suggest-item");
+    nodes.forEach((node, i) => {
+      const active = i === index;
+      node.classList.toggle("is-active", active);
+      node.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) {
+        phoneInput.setAttribute("aria-activedescendant", node.id);
+        node.scrollIntoView({ block: "nearest" });
+      }
+    });
+    activeIndex = index;
+    if (index < 0) phoneInput.removeAttribute("aria-activedescendant");
+  }
+
+  function fire(element, type) {
+    if (element) element.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+
+  function pick(item) {
+    filling = true;
+    try {
+      if (item.telepon) phoneInput.value = item.telepon;
+      nameInput.value = item.nama || "";
+      emailInput.value = item.email || "";
+      plateInput.value = item.plat || "";
+      // Event "input" membuat ringkasan transaksi & pesan error ikut diperbarui oleh kode yang sudah ada.
+      [phoneInput, nameInput, emailInput, plateInput].forEach((el) => fire(el, "input"));
+      if (item.jenis && Array.from(vehicleSelect.options).some((o) => o.value === item.jenis)) {
+        vehicleSelect.value = item.jenis;
+        fire(vehicleSelect, "change"); // memuat daftar layanan sesuai jenis kendaraan
+      }
+    } finally {
+      filling = false;
+    }
+    hide();
+    if (serviceSelect && !serviceSelect.disabled) serviceSelect.focus();
+    else plateInput.focus();
+  }
+
+  function render(results) {
+    box.replaceChildren();
+    items = results;
+    activeIndex = -1;
+    if (!results.length) {
+      hide();
+      return;
+    }
+    const title = document.createElement("p");
+    title.className = "customer-suggest-title";
+    title.textContent = "Pelanggan terdaftar";
+    box.append(title);
+
+    results.forEach((item, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.id = `customer-suggest-${index}`;
+      button.className = "customer-suggest-item";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", "false");
+
+      const name = document.createElement("span");
+      name.className = "customer-suggest-name";
+      name.textContent = item.nama;
+      const email = document.createElement("span");
+      email.className = "customer-suggest-email";
+      email.textContent = item.email || "Email belum tercatat";
+      const plate = document.createElement("span");
+      plate.className = "customer-suggest-plate";
+      plate.textContent = item.plat;
+      button.append(name, email, plate);
+
+      // mousedown + preventDefault menjaga fokus tetap di kolom telepon sampai pilihan diproses.
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => pick(item));
+      button.addEventListener("mouseenter", () => setActive(index));
+      box.append(button);
+    });
+    box.hidden = false;
+    phoneInput.setAttribute("aria-expanded", "true");
+  }
+
+  async function search(value) {
+    if (controller) controller.abort();
+    controller = new AbortController();
+    try {
+      const response = await fetch(
+        `${window.WASHUP_ROOT || ""}/api/pelanggan-cari.php?telepon=${encodeURIComponent(value)}`,
+        { credentials: "same-origin", signal: controller.signal, headers: { Accept: "application/json" } }
+      );
+      if (!response.ok) return hide();
+      const data = await response.json();
+      // Abaikan hasil lama jika kasir sudah mengubah nomornya lagi.
+      if (phoneDigits(phoneInput.value) !== phoneDigits(value)) return;
+      render(Array.isArray(data.results) ? data.results : []);
+    } catch (error) {
+      if (error.name !== "AbortError") hide(); // fitur bantu saja: gagal = tidak menampilkan saran
+    }
+  }
+
+  phoneInput.addEventListener("input", () => {
+    if (filling) return;
+    window.clearTimeout(timer);
+    if (phoneDigits(phoneInput.value).length < MIN_DIGITS) {
+      if (controller) controller.abort();
+      hide();
+      return;
+    }
+    timer = window.setTimeout(() => search(phoneInput.value), 250);
+  });
+
+  phoneInput.addEventListener("keydown", (event) => {
+    if (box.hidden || !items.length) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActive((activeIndex + 1) % items.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActive((activeIndex - 1 + items.length) % items.length);
+    } else if (event.key === "Enter" && activeIndex >= 0) {
+      event.preventDefault(); // jangan kirim form
+      pick(items[activeIndex]);
+    } else if (event.key === "Escape") {
+      hide();
+    }
+  });
+
+  phoneInput.addEventListener("blur", () => {
+    window.clearTimeout(timer);
+    hide();
+  });
+})();

@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261114-kasir-hover-fields" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="dashboard-page kasir-dashboard-page payment-page kasir-payment-page kasir-page" data-role="Kasir" data-page="payment" data-title="Pembayaran" data-logout-id="payment-logout">
     <div class="dashboard-shell">
@@ -158,7 +158,7 @@ $u = require_role('Kasir');
         <div class="payment-receipt-dialog-actions"><button type="button" class="payment-button-secondary" id="payment-receipt-done">Selesai</button><button type="button" class="payment-button-primary" id="payment-receipt-print">Cetak struk</button></div>
       </div>
     </div>
-<script src="../../js/components.js"></script>
+<script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js"></script>
   </body>
 </html>

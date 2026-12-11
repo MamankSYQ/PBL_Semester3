@@ -4208,3 +4208,66 @@ body.kasir-dashboard-page .dashboard-main {
 /* Email pelanggan: satu baris penuh di bawah nama dan nomor telepon. */
 .kasir-transaction-page .form-grid > .form-field-wide { grid-column: 1 / -1; }
 body.kasir-queue-page .queue-edit-grid > .queue-edit-field-wide { grid-column: 1 / -1 !important; }
+
+/* ===== Saran pelanggan lama saat mengetik nomor telepon (Transaksi Baru) ===== */
+.kasir-transaction-page .form-field.has-suggest { position: relative; }
+.kasir-transaction-page .customer-suggest {
+  position: absolute; top: calc(100% - 22px); left: 0; right: 0; z-index: 30;
+  max-height: 280px; overflow-y: auto;
+  background: var(--wu-surface); border: 1px solid var(--wu-accent); border-radius: var(--wu-radius-md);
+  box-shadow: var(--wu-shadow-pop); padding: var(--wu-space-1);
+}
+.kasir-transaction-page .customer-suggest[hidden] { display: none; }
+.kasir-transaction-page .customer-suggest-title {
+  margin: 0; padding: var(--wu-space-2) var(--wu-space-3) var(--wu-space-1);
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--wu-accent-text);
+}
+.kasir-transaction-page .customer-suggest-item {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--wu-space-3);
+  width: 100%; padding: var(--wu-space-2) var(--wu-space-3); border: 0; border-radius: var(--wu-radius-sm);
+  background: transparent; text-align: left; cursor: pointer; font-family: var(--wu-font-body); color: var(--wu-text);
+}
+.kasir-transaction-page .customer-suggest-item:hover,
+.kasir-transaction-page .customer-suggest-item.is-active { background: var(--wu-background); }
+.kasir-transaction-page .customer-suggest-name { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kasir-transaction-page .customer-suggest-email { grid-column: 1; font-size: 12px; color: var(--wu-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kasir-transaction-page .customer-suggest-plate {
+  grid-column: 2; grid-row: 1 / span 2; padding: 3px 10px; border-radius: var(--wu-radius-pill);
+  background: var(--wu-teal); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+}
+
+/* ===== Cetak struk: hanya struk, satu halaman (Riwayat Transaksi & Pembayaran) =====
+   Elemen lain di-display:none (bukan visibility:hidden) agar tidak menyisakan ruang kosong / halaman tambahan. */
+@media print {
+  html:has(body.kasir-history-page.history-receipt-printing),
+  html:has(body.kasir-payment-page.payment-receipt-open) {
+    height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important;
+  }
+  body.kasir-history-page.history-receipt-printing,
+  body.kasir-payment-page.payment-receipt-open {
+    height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
+    overflow: visible !important; background: #fff !important;
+  }
+  /* Sembunyikan semua anak langsung <body> selain overlay struk (shell dashboard, dialog detail, dll). */
+  body.kasir-history-page.history-receipt-printing > :not(.history-receipt-overlay),
+  body.kasir-payment-page.payment-receipt-open > :not(.payment-receipt-overlay) {
+    display: none !important;
+  }
+  /* Pembayaran: batalkan trik visibility:hidden lama, overlay dicetak normal. */
+  body.kasir-payment-page.payment-receipt-open * { visibility: visible !important; }
+  body.kasir-history-page.history-receipt-printing .history-receipt-overlay,
+  body.kasir-payment-page.payment-receipt-open .payment-receipt-overlay {
+    position: static !important; display: block !important; width: auto !important; height: auto !important;
+    margin: 0 !important; padding: 0 !important; overflow: visible !important; background: #fff !important;
+  }
+  body.kasir-history-page.history-receipt-printing .history-receipt-dialog,
+  body.kasir-payment-page.payment-receipt-open .payment-receipt-dialog {
+    max-height: none !important; overflow: visible !important; margin: 0 auto !important;
+    page-break-inside: avoid !important; break-inside: avoid !important;
+  }
+  body.kasir-history-page.history-receipt-printing .history-receipt-paper,
+  body.kasir-payment-page.payment-receipt-open .payment-receipt-paper {
+    page-break-inside: avoid !important; break-inside: avoid !important;
+    page-break-after: avoid !important; break-after: avoid !important;
+  }
+}

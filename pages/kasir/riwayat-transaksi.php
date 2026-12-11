@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261114-kasir-hover-fields" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
   <body class="history-page kasir-dashboard-page kasir-history-page kasir-page" data-role="Kasir" data-page="history" data-title="Riwayat Transaksi" data-logout-id="history-logout">
     <div class="dashboard-shell">
@@ -195,7 +195,7 @@ $u = require_role('Kasir');
         </div>
       </section>
     </div>
-<script src="../../js/components.js"></script>
+<script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js"></script>
   </body>
 </html>
