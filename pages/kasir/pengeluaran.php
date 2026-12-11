@@ -20,7 +20,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/tokens.css" />
     <link rel="stylesheet" href="../../css/style.css" />
     <link rel="stylesheet" href="../../css/base.css" />
-    <link rel="stylesheet" href="../../css/kasir.css" />
+    <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>

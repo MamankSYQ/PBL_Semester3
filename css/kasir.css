@@ -1017,7 +1017,7 @@ body.kasir-dashboard-page {
 @media print  {
 @page  {
     size: auto;
-    margin: 12mm;
+    margin: 0;
   }
 body.kasir-transaction-page, body.kasir-transaction-page.kasir-dashboard-page {
     min-height: 0 !important;
@@ -4269,5 +4269,18 @@ body.kasir-queue-page .queue-edit-grid > .queue-edit-field-wide { grid-column: 1
   body.kasir-payment-page.payment-receipt-open .payment-receipt-paper {
     page-break-inside: avoid !important; break-inside: avoid !important;
     page-break-after: avoid !important; break-after: avoid !important;
+  }
+}
+
+/* ===== Cetak nota: HANYA gambar nota, tanpa header/footer browser =====
+   Tanggal/jam, judul halaman, URL (localhost) dan nomor halaman yang muncul di pojok kertas
+   adalah header/footer bawaan browser; ia hanya tampil bila @page punya margin. Dengan margin 0
+   ruangnya hilang, lalu jarak dari tepi kertas diberikan oleh nota itu sendiri (margin 12mm). */
+@page { size: auto; margin: 0; }
+@media print {
+  .kasir-transaction-page .receipt-card,
+  body.kasir-payment-page.payment-receipt-open .payment-receipt-dialog,
+  body.kasir-history-page.history-receipt-printing .history-receipt-dialog {
+    margin: 12mm auto !important;
   }
 }
