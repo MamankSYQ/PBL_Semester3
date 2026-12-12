@@ -1,15 +1,34 @@
--- Migrasi: pelanggan kini punya nomor telepon DAN email.
--- Jalankan sekali pada database yang sudah berjalan (Neon SQL Editor atau psql).
--- Kolom pelanggan.no_telepon tetap dipakai dan tidak diubah; data lama aman.
--- Database baru cukup memakai washup.sql (sudah memuat kedua kolom).
+-- Migrasi: pelanggan menggunakan nomor telepon dan email.
+-- Aman dijalankan berulang kali.
+-- Kolom no_telepon tetap dipertahankan.
+-- Kolom email_selesai_at digunakan untuk notifikasi email.
 
 BEGIN;
 
-ALTER TABLE pelanggan ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+-- 1. Tambahkan kolom email pelanggan jika belum tersedia.
+ALTER TABLE public.pelanggan
+ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 
-ALTER TABLE pelanggan ADD CONSTRAINT chk_pelanggan_email
-  CHECK (email IS NULL OR email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$');
+-- 2. Tambahkan constraint email hanya jika belum tersedia.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'chk_pelanggan_email'
+          AND conrelid = 'public.pelanggan'::regclass
+    ) THEN
+        ALTER TABLE public.pelanggan
+        ADD CONSTRAINT chk_pelanggan_email
+        CHECK (
+            email IS NULL OR
+            email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+        );
+    END IF;
+END $$;
 
-ALTER TABLE transaksi ADD COLUMN IF NOT EXISTS email_selesai_at TIMESTAMP NULL;
+-- 3. Tambahkan kolom penanda email selesai jika belum tersedia.
+ALTER TABLE public.transaksi
+ADD COLUMN IF NOT EXISTS email_selesai_at TIMESTAMP NULL;
 
 COMMIT;
