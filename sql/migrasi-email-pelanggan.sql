@@ -5,11 +5,11 @@
 
 BEGIN;
 
--- 1. Tambahkan kolom email pelanggan jika belum tersedia.
+-- 1. Tambahkan kolom email pelanggan 
 ALTER TABLE public.pelanggan
 ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 
--- 2. Tambahkan constraint email hanya jika belum tersedia.
+-- 2. Tambahkan constraint email 
 DO $$
 BEGIN
     IF NOT EXISTS (
@@ -27,7 +27,7 @@ BEGIN
     END IF;
 END $$;
 
--- 3. Tambahkan kolom penanda email selesai jika belum tersedia.
+-- 3. Tambahkan kolom penanda email selesai 
 ALTER TABLE public.transaksi
 ADD COLUMN IF NOT EXISTS email_selesai_at TIMESTAMP NULL;
 
