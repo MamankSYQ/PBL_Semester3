@@ -262,8 +262,13 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
         $n = 1 + (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
         $idAnt = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
       }
+      $telepon = valid_phone($r['customerPhone'] ?? null); $email = valid_email($r['customerEmail'] ?? null);
+      // Member baru = email yang belum pernah tercatat. Pelanggan lama tidak dikirimi ulang.
+      $st = $db->prepare('SELECT 1 FROM pelanggan WHERE LOWER(email) = ? LIMIT 1');
+      $st->execute([$email]);
+      if (!$st->fetchColumn()) $GLOBALS['washup_member_baru'][] = ['email' => $email, 'nama' => $nama];
       $idPel = ins_id($db, 'INSERT INTO pelanggan (nama_pelanggan, no_telepon, email) VALUES (?,?,?)',
-                      [$nama, valid_phone($r['customerPhone'] ?? null), valid_email($r['customerEmail'] ?? null)], 'id_pelanggan');
+                      [$nama, $telepon, $email], 'id_pelanggan');
       $idKen = ins_id($db, 'INSERT INTO kendaraan (id_pelanggan, id_antrean, nomor_plat, jenis_kendaraan) VALUES (?,?,?,?)',
                       [$idPel, $idAnt, $plat, $jenis], 'id_kendaraan');
       // nomor urut transaksi harian (format TRX-YYYYMMDD-NNN), dikunci agar tidak kembar
@@ -437,6 +442,8 @@ try {
   $handler = 'sync_' . strtolower(substr($key, 6));
   $results = $handler($db, $u, $ops);
   $db->commit();
+  // Email dikirim setelah commit: hanya untuk data yang benar-benar tersimpan.
+  kirim_email_member($GLOBALS['washup_member_baru'] ?? []);
   kirim_notifikasi_selesai($db, $GLOBALS['washup_selesai_antrean'] ?? []);
   json_out(['ok' => true, 'results' => $results]);
 } catch (UserError $e) {

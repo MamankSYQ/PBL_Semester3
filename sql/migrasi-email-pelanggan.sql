@@ -10,4 +10,6 @@ ALTER TABLE pelanggan ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 ALTER TABLE pelanggan ADD CONSTRAINT chk_pelanggan_email
   CHECK (email IS NULL OR email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$');
 
+ALTER TABLE transaksi ADD COLUMN IF NOT EXISTS email_selesai_at TIMESTAMP NULL;
+
 COMMIT;

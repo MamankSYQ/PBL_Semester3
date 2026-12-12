@@ -93,6 +93,7 @@ CREATE TABLE transaksi (
                        CHECK (status_pembayaran IN ('Belum Dibayar','Lunas')),
   uang_diterima      INT NULL,
   kembalian          INT NULL,
+  email_selesai_at   TIMESTAMP NULL,                -- kapan email "selesai" terkirim
   waktu_pembayaran   TIMESTAMP NULL,
   deleted_at         TIMESTAMP NULL
 );

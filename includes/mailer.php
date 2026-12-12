@@ -4,6 +4,36 @@ require_once __DIR__ . '/db.php';
 
 use PHPMailer\PHPMailer\PHPMailer;
 
+function buat_mailer(array $c): PHPMailer {
+  $m = new PHPMailer(true);
+  $m->isSMTP();
+  $m->Host = $c['SMTP_HOST']; $m->Port = (int)$c['SMTP_PORT'];
+  $m->SMTPAuth = true; $m->Username = $c['SMTP_USER']; $m->Password = $c['SMTP_PASS'];
+  $m->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+  $m->Timeout = 10;   // jangan biarkan proses simpan menggantung kalau server email bermasalah
+  $m->CharSet = 'UTF-8';
+  $m->setFrom($c['MAIL_FROM_EMAIL'], $c['MAIL_FROM_NAME']);
+  return $m;
+}
+
+// Dipanggil setelah transaksi baru tersimpan, khusus pelanggan yang emailnya belum pernah tercatat.
+function kirim_email_member(array $memberList): void {
+  $c = cfg();
+  if (empty($c['SMTP_HOST']) || !$memberList) return;   // SMTP belum diisi: lewati
+  foreach ($memberList as $r) {
+    try {
+      $m = buat_mailer($c);
+      $m->addAddress($r['email'], $r['nama']);
+      $m->Subject = 'Anda telah menjadi member';
+      $m->Body = "Halo {$r['nama']},\n\nSelamat, Anda telah menjadi member {$c['MAIL_FROM_NAME']}.\n\n"
+               . "Terima kasih sudah mempercayakan kendaraan Anda kepada kami.\n{$c['MAIL_FROM_NAME']}";
+      $m->send();
+    } catch (Throwable $e) {
+      error_log('[washup mail] ' . $e->getMessage());   // gagal kirim tidak boleh merusak proses simpan
+    }
+  }
+}
+
 function kirim_notifikasi_selesai(PDO $db, array $idAntreanList): void {
   $c = cfg();
   if (empty($c['SMTP_HOST']) || !$idAntreanList) return;   // SMTP belum diisi: lewati
@@ -19,13 +49,7 @@ function kirim_notifikasi_selesai(PDO $db, array $idAntreanList): void {
     $st->execute([$idAntrean]);
     foreach ($st->fetchAll() as $r) {
       try {
-        $m = new PHPMailer(true);
-        $m->isSMTP();
-        $m->Host = $c['SMTP_HOST']; $m->Port = (int)$c['SMTP_PORT'];
-        $m->SMTPAuth = true; $m->Username = $c['SMTP_USER']; $m->Password = $c['SMTP_PASS'];
-        $m->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-        $m->CharSet = 'UTF-8';
-        $m->setFrom($c['MAIL_FROM_EMAIL'], $c['MAIL_FROM_NAME']);
+        $m = buat_mailer($c);
         $m->addAddress($r['email'], $r['nama_pelanggan']);
         $m->Subject = 'Cuci kendaraan Anda sudah selesai';
         $m->Body = "Halo {$r['nama_pelanggan']},\n\nKendaraan dengan plat {$r['nomor_plat']} "
