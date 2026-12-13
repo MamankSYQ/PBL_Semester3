@@ -29,7 +29,7 @@ Selain fitur berdasarkan role, aplikasi juga menyediakan pencarian data pelangga
 
 ## Struktur database (PDM)
 
-Database WASHUP menggunakan PostgreSQL dan terdiri dari **14 tabel**. 
+Database WASHUP menggunakan PostgreSQL dan terdiri dari **14 tabel**. Diagram berikut ditulis langsung menggunakan Mermaid di file README ini. GitHub akan menampilkan kode Mermaid sebagai diagram tabel dan garis relasi saat README dibuka, sehingga tidak membutuhkan gambar PNG, SVG, atau file diagram terpisah.
 
 ```mermaid
 erDiagram
@@ -421,36 +421,411 @@ Jika SMTP belum dikonfigurasi, fungsi pengiriman email akan dilewati oleh aplika
 
 ## Menjalankan dengan Docker
 
-Project sudah menyediakan `Dockerfile` berbasis `php:8.3-apache`. Saat image dibuat, Docker memasang ekstensi `pdo_pgsql` dan `zip`, mengaktifkan modul Apache `rewrite` dan `headers`, lalu memasang dependensi Composer.
+Project menyediakan `Dockerfile` berbasis `php:8.3-apache`. Image memasang ekstensi `pdo_pgsql` dan `zip`, mengaktifkan modul Apache `rewrite` dan `headers`, kemudian memasang dependensi PHP dari `composer.lock`. Apache di dalam container berjalan pada port `80`.
 
-Untuk membuat image dari folder utama project, jalankan:
+Untuk membuat image secara lokal dari folder utama project:
 
 ```bash
 docker build -t washup .
 ```
 
-Untuk menjalankan container secara lokal, variabel konfigurasi database dan layanan lain perlu diberikan ke container. Image menggunakan Apache pada port 80.
+Untuk menjalankan image secara lokal dengan file environment:
 
-### Deployment ke Render
+```bash
+docker run --rm -p 8080:80 --env-file .env washup
+```
 
-WASHUP dapat dijalankan sebagai **Web Service** dengan lingkungan Docker. Secara umum, langkahnya:
+Pastikan file `.env` sudah berisi konfigurasi database dan layanan yang diperlukan. Perintah di atas membuat aplikasi dapat diuji melalui `http://localhost:8080`.
 
-1. Push source code ke repository GitHub.
-2. Buat Web Service baru di Render dan hubungkan repository tersebut.
-3. Pilih lingkungan Docker dan arahkan Dockerfile Path ke `./Dockerfile` jika Dockerfile berada di root repository.
-4. Masukkan environment variable yang dibutuhkan.
-5. Jalankan deployment, lalu periksa log build dan log aplikasi.
+## Deployment ke VPS
 
-Environment variable yang dibaca aplikasi:
+Deployment produksi WASHUP menggunakan VPS, Docker, Nginx, dan domain **[https://washup-app.my.id](https://washup-app.my.id)**. Database tetap menggunakan Neon PostgreSQL dan file foto/bukti nota tetap disimpan di Neon Object Storage. Database dan storage tidak dijalankan di dalam container aplikasi.
+
+### Arsitektur deployment
+
+```text
+Pengunjung
+    |
+    | HTTPS - washup-app.my.id
+    v
+Nginx pada VPS (port 80/443)
+    |
+    | Reverse proxy ke 127.0.0.1:8080
+    v
+Docker container WASHUP
+PHP 8.3 + Apache (port 80 di dalam container)
+    |
+    +------> Neon PostgreSQL
+    |
+    +------> Neon Object Storage
+```
+
+### Persyaratan
+
+- VPS dengan Ubuntu 22.04 LTS atau 24.04 LTS dan akses `root` atau pengguna dengan hak `sudo`.
+- Domain `washup-app.my.id` yang dapat dikelola DNS-nya.
+- Akses SSH ke VPS.
+- Port TCP `22`, `80`, dan `443` diizinkan pada firewall VPS maupun firewall penyedia VPS.
+- Kredensial Neon PostgreSQL dan Neon Object Storage.
+
+### 1. Arahkan domain ke IP VPS
+
+Pada pengelolaan DNS domain, buat atau sesuaikan record berikut:
+
+| Type | Host / Name | Value |
+|---|---|---|
+| `A` | `@` | IP publik VPS |
+
+Record `AAAA` hanya perlu digunakan apabila VPS memang dikonfigurasi untuk IPv6. Jika tidak menggunakan IPv6, hapus record `AAAA` yang mengarah ke server lain agar pengunjung tidak diarahkan ke alamat yang salah.
+
+Setelah menyimpan DNS, periksa hasilnya dari komputer atau VPS:
+
+```bash
+dig +short A washup-app.my.id
+```
+
+Alamat yang muncul harus sama dengan IP publik VPS.
+
+### 2. Masuk ke VPS dan perbarui paket
+
+Hubungkan komputer ke VPS melalui SSH:
+
+```bash
+ssh USER_VPS@IP_PUBLIK_VPS
+```
+
+Ganti `USER_VPS` dan `IP_PUBLIK_VPS` sesuai akun dan informasi VPS. Setelah berhasil masuk, jalankan:
+
+```bash
+sudo apt update
+sudo apt upgrade -y
+sudo apt install -y ca-certificates curl git nginx ufw snapd
+```
+
+### 3. Install Docker Engine dan Docker Compose
+
+Tambahkan repository resmi Docker untuk Ubuntu:
+
+```bash
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+  -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+```
+
+```bash
+sudo tee /etc/apt/sources.list.d/docker.sources <<DOCKER_REPO
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+DOCKER_REPO
+```
+
+Install Docker Engine beserta plugin Compose:
+
+```bash
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io \
+  docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+```
+
+Periksa instalasi:
+
+```bash
+sudo docker run hello-world
+sudo docker compose version
+```
+
+### 4. Ambil source code dari GitHub
+
+Buat direktori aplikasi dan clone repository:
+
+```bash
+sudo mkdir -p /opt/washup
+sudo chown "$USER":"$USER" /opt/washup
+git clone https://github.com/MamankSYQ/PBL_Semester3.git /opt/washup
+cd /opt/washup
+```
+
+Pastikan branch yang digunakan adalah `main`:
+
+```bash
+git branch --show-current
+```
+
+Periksa file utama project, terutama `Dockerfile`, `composer.json`, dan `composer.lock`.
+
+### 5. Siapkan environment variable
+
+Buat file `.env` di direktori `/opt/washup`:
+
+```bash
+nano .env
+```
+
+Isi dengan konfigurasi berikut. Ganti seluruh nilai contoh dengan data koneksi dari Neon dan penyedia SMTP yang digunakan:
+
+```env
+# Neon PostgreSQL
+DB_HOST=HOST_NEON
+DB_PORT=5432
+DB_NAME=NAMA_DATABASE
+DB_USER=USERNAME_DATABASE
+DB_PASSWORD='PASSWORD_DATABASE'
+DB_SSLMODE=require
+
+# Neon Object Storage
+AWS_ENDPOINT_URL_S3=ENDPOINT_NEON_STORAGE
+AWS_REGION=ap-southeast-1
+AWS_ACCESS_KEY_ID=ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY='SECRET_ACCESS_KEY'
+NEON_STORAGE_BUCKET=uploads
+
+# SMTP (opsional)
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM_EMAIL=
+MAIL_FROM_NAME=WASHUP
+```
+
+Keterangan:
+
+- `DB_HOST` diisi hostname PostgreSQL dari halaman koneksi Neon, bukan URL JDBC lengkap.
+- `DB_PASSWORD` diisi password database Neon. Nilai password dan secret key ditulis dengan tanda petik tunggal jika mengandung karakter khusus seperti `$`, `#`, atau spasi.
+- `DB_SSLMODE=require` digunakan agar koneksi ke Neon menggunakan SSL.
+- `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, dan `AWS_SECRET_ACCESS_KEY` diisi sesuai detail Neon Object Storage.
+- `NEON_STORAGE_BUCKET` diisi dengan nama bucket yang sudah dibuat di Neon.
+- Variabel SMTP boleh dikosongkan jika fitur email belum digunakan.
+
+Batasi hak baca file agar kredensial tidak dapat dibaca oleh pengguna lain di server:
+
+```bash
+chmod 600 .env
+```
+
+File `.env` tidak boleh di-commit ke GitHub. File tersebut juga dikecualikan dari Docker build melalui `.dockerignore`.
+
+### 6. Buat konfigurasi Docker Compose
+
+Buat file `compose.yaml` di direktori utama project:
+
+```bash
+nano compose.yaml
+```
+
+Isi file:
+
+```yaml
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: washup-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8080:80"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+```
+
+Port aplikasi diikat ke `127.0.0.1:8080`, sehingga hanya dapat diakses dari VPS itu sendiri. Pengunjung tidak mengakses port ini secara langsung; Nginx yang menerima koneksi publik pada port `80` dan `443` lalu meneruskannya ke container.
+
+### 7. Build dan jalankan container WASHUP
+
+Pastikan berada di direktori project:
+
+```bash
+cd /opt/washup
+```
+
+Validasi file Compose dan build aplikasi:
+
+```bash
+sudo docker compose config --quiet
+sudo docker compose up -d --build
+```
+
+Periksa status container dan log aplikasi:
+
+```bash
+sudo docker compose ps
+sudo docker compose logs --tail=100 app
+```
+
+Tes apakah Apache di dalam container dapat dijangkau dari VPS:
+
+```bash
+curl -I http://127.0.0.1:8080
+```
+
+Lanjutkan ke konfigurasi Nginx setelah container berjalan dan memberikan respons HTTP.
+
+### 8. Konfigurasi Nginx sebagai reverse proxy
+
+Buat file konfigurasi website:
+
+```bash
+sudo nano /etc/nginx/sites-available/washup
+```
+
+Isi dengan konfigurasi berikut:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name washup-app.my.id;
+
+    client_max_body_size 5m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+
+        proxy_read_timeout 90s;
+    }
+}
+```
+
+Header `X-Forwarded-Proto` perlu diteruskan karena aplikasi memakainya untuk mendeteksi koneksi HTTPS ketika TLS dihentikan di Nginx.
+
+Aktifkan konfigurasi dan periksa sintaks Nginx:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/washup /etc/nginx/sites-enabled/washup
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Jika konfigurasi default Nginx masih aktif dan tidak digunakan oleh website lain di VPS, nonaktifkan konfigurasi tersebut:
+
+```bash
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+### 9. Atur firewall
+
+Izinkan SSH, HTTP, dan HTTPS sebelum mengaktifkan UFW agar koneksi SSH tidak terputus:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw status
+sudo ufw enable
+```
+
+Jika penyedia VPS memiliki firewall terpisah pada panel kontrol, izinkan port TCP `22`, `80`, dan `443` juga di sana. Jangan membuka port `8080` atau `5432` ke internet. Port `8080` hanya digunakan secara lokal oleh Nginx untuk meneruskan permintaan ke container.
+
+### 10. Aktifkan HTTPS dengan Let's Encrypt
+
+Pastikan DNS sudah mengarah ke VPS dan website dapat dijangkau melalui HTTP port `80`. Install Certbot melalui Snap:
+
+```bash
+sudo snap install core
+sudo snap refresh core
+sudo snap install --classic certbot
+sudo ln -s /snap/bin/certbot /usr/local/bin/certbot
+```
+
+Minta Certbot memasang sertifikat sekaligus menyesuaikan konfigurasi Nginx:
+
+```bash
+sudo certbot --nginx -d washup-app.my.id
+```
+
+Ikuti instruksi pada terminal. Setelah selesai, buka [https://washup-app.my.id](https://washup-app.my.id) dan pastikan browser menampilkan koneksi aman.
+
+Uji proses pembaruan sertifikat otomatis:
+
+```bash
+sudo certbot renew --dry-run
+```
+
+### 11. Pengujian setelah deployment
+
+Setelah website dapat dibuka, lakukan pengujian pada aplikasi:
+
+- Login dan logout untuk setiap role: Admin, Kasir, Petugas, dan Owner.
+- Pastikan dashboard dan hak akses setiap role sesuai.
+- Buat transaksi uji dan pastikan data tersimpan di Neon PostgreSQL.
+- Periksa riwayat transaksi setelah halaman dimuat ulang.
+- Uji absensi masuk dan keluar.
+- Uji upload serta pembacaan foto absensi dan bukti nota dari Neon Object Storage.
+- Periksa console browser dan log container untuk mengetahui error JavaScript atau PHP.
+
+Perintah untuk memeriksa log:
+
+```bash
+sudo docker compose logs -f --tail=100 app
+```
+
+Tekan `Ctrl + C` untuk keluar dari tampilan log. Container akan tetap berjalan.
+
+### 12. Cara memperbarui aplikasi di VPS
+
+Setelah perubahan source code sudah di-commit dan di-push ke branch `main`, jalankan di VPS:
+
+```bash
+cd /opt/washup
+git pull --ff-only origin main
+sudo docker compose up -d --build
+```
+
+Periksa hasil pembaruan:
+
+```bash
+sudo docker compose ps
+sudo docker compose logs --tail=100 app
+```
+
+Jika hanya nilai environment variable yang berubah, buat ulang container agar nilai baru diterapkan:
+
+```bash
+sudo docker compose up -d --force-recreate
+```
+
+Perubahan pada source code PHP umumnya cukup diterapkan dengan build ulang container. Nginx dan sertifikat SSL tidak perlu dikonfigurasi ulang setiap kali aplikasi diperbarui.
+
+### Catatan untuk database dan file produksi
+
+- Database produksi tetap menggunakan Neon PostgreSQL. Jangan menjalankan ulang seluruh `sql/washup.sql` pada database yang sudah berisi data.
+- Jangan menjalankan `sql/seed.php` kecuali memang sedang menyiapkan akun awal pada instalasi baru dan sudah memahami dampaknya.
+- Neon Object Storage tetap menyimpan file foto dan bukti nota. Pastikan bucket dan access key yang digunakan masih aktif.
+- Jangan mengubah `STORAGE_DRIVER` menjadi `local` untuk deployment ini. File lokal berada di filesystem container dan tidak digunakan sebagai penyimpanan permanen.
+- Jangan menghapus `.env`, bucket Neon, atau database saat memperbarui aplikasi.
+- Jangan membuka port container `8080` ke publik. Akses eksternal harus melalui Nginx.
+
+### Environment variable aplikasi
 
 | Nama | Kegunaan |
 |---|---|
-| `DB_HOST` | Host PostgreSQL |
+| `DB_HOST` | Host PostgreSQL Neon |
 | `DB_PORT` | Port PostgreSQL, biasanya `5432` |
 | `DB_NAME` | Nama database |
 | `DB_USER` | Username database |
 | `DB_PASSWORD` | Password database |
-| `DB_SSLMODE` | Mode SSL koneksi database, gunakan `require` untuk Neon |
+| `DB_SSLMODE` | Mode SSL koneksi database; gunakan `require` untuk Neon |
 | `AWS_ENDPOINT_URL_S3` | Endpoint Neon Object Storage |
 | `AWS_REGION` | Region Object Storage |
 | `AWS_ACCESS_KEY_ID` | Access key Object Storage |
@@ -463,9 +838,15 @@ Environment variable yang dibaca aplikasi:
 | `MAIL_FROM_EMAIL` | Alamat email pengirim (opsional) |
 | `MAIL_FROM_NAME` | Nama pengirim email (opsional) |
 
-Nilai database dibaca melalui `config/config.php`, sedangkan konfigurasi Object Storage juga dapat dibaca langsung dari environment variable. Jangan menuliskan password atau access key di Dockerfile maupun di source code.
+Jangan menuliskan password database, access key, secret key, atau password SMTP ke Dockerfile maupun source code. Simpan semua nilai rahasia di file `.env` pada VPS.
 
-Dockerfile saat ini menggunakan Apache dari image `php:8.3-apache` dan mengekspos port 80. Pastikan pengaturan port pada layanan hosting sesuai dengan port yang digunakan container.
+### Dokumentasi deployment
+
+- [Docker Engine di Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+- [Docker Compose](https://docs.docker.com/compose/)
+- [Nginx Documentation](https://nginx.org/en/docs/)
+- [Certbot untuk Nginx](https://certbot.eff.org/instructions?os=snap&ws=nginx)
+- [Neon Documentation](https://neon.com/docs)
 
 ## Alur kerja singkat aplikasi
 
