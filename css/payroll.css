@@ -1,0 +1,69 @@
+/* WASHUP - Penggajian Harian Owner */
+.owner-payroll-section { margin-top: 22px; }
+.owner-payroll-heading { align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.owner-payroll-description { margin: 7px 0 0; color: var(--muted, #6d8794); font-size: 13px; }
+.owner-payroll-actions { display: flex; gap: 9px; flex-wrap: wrap; }
+.owner-payroll-actions button { min-height: 40px; }
+.payroll-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+  margin: 18px 0 22px;
+}
+.payroll-summary-card {
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid #dcebf1;
+  border-radius: 13px;
+  background: #f1f8fb;
+}
+.payroll-summary-card span { display: block; margin-bottom: 8px; color: #668394; font-size: 12px; }
+.payroll-summary-card strong { display: block; color: #126385; font-size: 19px; overflow-wrap: anywhere; }
+.owner-payroll-table-wrap { width: 100%; overflow-x: auto; }
+.owner-payroll-table { min-width: 1020px; }
+.owner-payroll-table th { white-space: nowrap; }
+.owner-payroll-table td { vertical-align: middle; }
+.payroll-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 30px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.payroll-status.pending { color: #865b00; background: #fff3d5; }
+.payroll-status.paid { color: #176b39; background: #e1f5e7; }
+.payroll-status.cancelled { color: #9c2929; background: #fde5e5; }
+.payroll-payment-controls { display: flex; align-items: center; gap: 7px; min-width: 230px; }
+.payroll-payment-controls select {
+  min-width: 105px;
+  padding: 8px;
+  border: 1px solid #cfdee5;
+  border-radius: 8px;
+  background: #fff;
+  color: #17485d;
+}
+.payroll-payment-controls button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #087da4;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.payroll-payment-controls button:disabled,
+.owner-payroll-actions button:disabled { opacity: .55; cursor: wait; }
+.payroll-empty-cell { padding: 22px !important; text-align: center; color: #718b98; }
+.owner-payroll-footnote { margin: 14px 0 0; color: #718b98; font-size: 12px; line-height: 1.65; }
+.payroll-message { min-height: 18px; margin: 9px 0 0; color: #176b39; font-size: 12px; }
+.payroll-message.is-error { color: #a32626; }
+@media (max-width: 900px) { .payroll-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .payroll-summary-grid { grid-template-columns: 1fr; }
+  .owner-payroll-actions { width: 100%; }
+  .owner-payroll-actions button { flex: 1; }
+}

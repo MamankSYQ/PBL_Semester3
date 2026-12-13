@@ -21,6 +21,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/style.css" />
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
+    <link rel="stylesheet" href="../../css/payroll.css?v=20261214-daily-payroll-v1" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
   </head>
@@ -93,7 +94,7 @@ $u = require_role('Owner');
                     <th scope="col">HADIR</th>
                     <th scope="col">TERLAMBAT</th>
                     <th scope="col">KETERANGAN</th>
-                    <th scope="col">GAJI DIBAYAR</th>
+                    <th scope="col">ESTIMASI GAJI</th>
                     <th scope="col">INSENTIF LEMBUR</th>
                   </tr>
                 </thead>
@@ -131,7 +132,48 @@ $u = require_role('Owner');
               <h3>Belum ada rincian kehadiran.</h3>
               <p>Bukti jam masuk dan keluar akan tampil setelah absensi dicatat.</p>
             </div>
-            <p class="owner-payroll-note">Gaji harian hanya dihitung untuk hari dengan absensi masuk. Izin, Sakit, dan tanpa absensi tidak memperoleh gaji pada hari tersebut. Insentif lembur dihitung otomatis sebesar 1,5% × upah per jam × durasi lembur. Upah per jam = gaji harian ÷ durasi shift terjadwal. Rincian jam masuk dan keluar ditampilkan pada tabel di atas.</p>
+            <p class="owner-payroll-note">Estimasi gaji harian dihitung berdasarkan absensi masuk. Izin, Sakit, dan tanpa absensi masuk tidak memperoleh gaji pada hari tersebut. Insentif lembur mengikuti rumus aplikasi: 1,5% × upah per jam × durasi lembur, dengan upah per jam = gaji harian ÷ durasi shift terjadwal. Catatan pada bagian Penggajian Harian dibuat setelah absensi masuk dan keluar lengkap serta keduanya diverifikasi Admin.</p>
+          </section>
+
+          <section class="dashboard-section owner-employee-section owner-payroll-section" id="owner-payroll-section" aria-labelledby="owner-payroll-title">
+            <div class="section-heading owner-payroll-heading">
+              <div>
+                <p class="eyebrow">PENCATATAN PEMBAYARAN</p>
+                <h2 id="owner-payroll-title">Penggajian Harian</h2>
+                <p class="owner-payroll-description">Rekap gaji yang sudah dihitung dari absensi lengkap dan terverifikasi.</p>
+              </div>
+              <div class="owner-payroll-actions">
+                <button type="button" class="secondary-dashboard-button" id="payroll-refresh">Perbarui</button>
+                <button type="button" class="primary-button dashboard-action" id="payroll-generate-period">Proses Absensi Terverifikasi</button>
+              </div>
+            </div>
+
+            <div class="payroll-summary-grid" id="payroll-summary" aria-live="polite">
+              <div class="payroll-summary-card"><span>Total Gaji</span><strong>Memuat...</strong></div>
+            </div>
+
+            <div class="queue-table-wrap owner-payroll-table-wrap" tabindex="0">
+              <table class="queue-full-table owner-payroll-table">
+                <caption class="sr-only">Riwayat penggajian harian karyawan</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">TANGGAL</th>
+                    <th scope="col">KARYAWAN</th>
+                    <th scope="col">GAJI POKOK</th>
+                    <th scope="col">INSENTIF LEMBUR</th>
+                    <th scope="col">POTONGAN</th>
+                    <th scope="col">TOTAL</th>
+                    <th scope="col">STATUS</th>
+                    <th scope="col">PEMBAYARAN</th>
+                  </tr>
+                </thead>
+                <tbody id="payroll-rows">
+                  <tr><td colspan="8" class="payroll-empty-cell">Memuat data penggajian...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="owner-payroll-footnote">Tombol konfirmasi hanya mencatat pembayaran yang benar-benar sudah dilakukan. WASHUP tidak mengirim transfer bank secara otomatis. Proses absensi terverifikasi untuk periode lama menggunakan tarif gaji harian yang tersimpan saat proses dijalankan.</p>
+            <p class="payroll-message" id="payroll-message" role="status" aria-live="polite"></p>
           </section>
         </main>
         <div data-component="footer"></div>
@@ -139,5 +181,6 @@ $u = require_role('Owner');
     </div>
     <script src="../../js/components.js?v=20261210-footer-final"></script>
     <script src="../../js/app.js?v=20261122-owner-period-filters-v8"></script>
+    <script src="../../js/payroll.js?v=20261214-daily-payroll-v1"></script>
   </body>
 </html>

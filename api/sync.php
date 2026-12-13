@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/hydrate.php';
 require_once __DIR__ . '/../includes/files.php';
 require_once __DIR__ . '/../includes/mailer.php';
+require_once __DIR__ . '/../includes/payroll.php';
 $u = api_guard(['Admin', 'Kasir', 'Petugas'], true);
 $in = body(); $key = (string)($in['key'] ?? ''); $ops = is_array($in['ops'] ?? null) ? $in['ops'] : [];
 $WRITE = ['washupUsers' => ['Admin'], 'washupServices' => ['Admin'], 'washupShifts' => ['Admin'],
@@ -361,8 +362,30 @@ function sync_petugasattendance(PDO $db, array $u, array $ops): array {
     if ($op['op'] === 'delete') throw new UserError('Data absensi tidak bisa dihapus dari aplikasi.');
     if ($u['role'] === 'Admin') {   // Admin hanya boleh memverifikasi
       $id = real_id($op['id']); $c = [];
-      foreach (['In' => 'masuk', 'Out' => 'keluar'] as $k => $col) if (in_array("check{$k}Verified", $ch, true)) $c["verifikasi_$col"] = !empty($r["check{$k}Verified"]) ? date('Y-m-d H:i:s') : null;
-      upd($db, 'absensi', 'id_absensi', $id, $c); $out[] = res($op, hy_attendance($db, $id)[0]); continue;
+      foreach (['In' => 'masuk', 'Out' => 'keluar'] as $k => $col) {
+        if (in_array("check{$k}Verified", $ch, true)) {
+          $c["verifikasi_$col"] = !empty($r["check{$k}Verified"]) ? date('Y-m-d H:i:s') : null;
+        }
+      }
+
+      // Jangan membatalkan verifikasi setelah snapshot penggajian dibuat.
+      // Koreksi setelah itu harus dilakukan melalui prosedur koreksi terpisah.
+      if (in_array(null, array_values($c), true)) {
+        $paidCheck = $db->prepare("SELECT status_pembayaran FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE");
+        $paidCheck->execute([$id]);
+        if ($paidCheck->fetchColumn() !== false) {
+          throw new UserError('Verifikasi tidak dapat dibatalkan karena catatan penggajian harian sudah dibuat.');
+        }
+      }
+
+      upd($db, 'absensi', 'id_absensi', $id, $c);
+
+      // Penggajian dibuat otomatis hanya ketika absensi masuk dan keluar
+      // sudah lengkap serta keduanya diverifikasi Admin.
+      payroll_generate_from_attendance($db, $id);
+
+      $out[] = res($op, hy_attendance($db, $id)[0]);
+      continue;
     }
     $c = [];
     foreach (['checkIn' => 'jam_masuk', 'checkOut' => 'jam_keluar'] as $f => $col) if (in_array($f, $ch, true) && !empty($r[$f])) $c[$col] = hhmm_ok($r[$f], 'Jam absensi');
@@ -385,7 +408,28 @@ function sync_petugasattendance(PDO $db, array $u, array $ops): array {
       $s->execute([$u['id']]); $existing = $s->fetch() ?: null;
       $id = (int)($existing['id_absensi'] ?? 0); $cur = $existing['id_karyawan'] ?? null;
     }
+
     if ($op['op'] === 'update' && (int)$cur !== $u['id']) throw new UserError('Anda hanya boleh mengubah absensi sendiri.');
+
+    // Lindungi snapshot penggajian: absensi yang sudah memiliki catatan gaji
+    // tidak boleh diubah lagi oleh Kasir/Petugas melalui sinkronisasi biasa.
+    // Berlaku untuk update eksplisit maupun create yang menemukan absensi hari ini.
+    if ($existing) {
+      $payrollCheck = $db->prepare("
+        SELECT 1
+        FROM penggajian_harian
+        WHERE id_absensi = ?
+        FOR UPDATE
+      ");
+      $payrollCheck->execute([(int)$id]);
+
+      if ($payrollCheck->fetchColumn()) {
+        throw new UserError(
+          'Absensi tidak dapat diubah karena catatan penggajian sudah dibuat. Hubungi Admin.'
+        );
+      }
+    }
+
     $nextStatus = $c['status_absensi'] ?? ($existing['status_absensi'] ?? 'Hadir');
     $nextReason = array_key_exists('keterangan', $c) ? $c['keterangan'] : ($existing['keterangan'] ?? null);
     if (in_array($nextStatus, ['Izin', 'Sakit'], true) && trim((string)$nextReason) === '') {
