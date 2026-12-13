@@ -1,0 +1,10 @@
+services:
+  app-php:
+    build: .
+    image: app-php:latest
+    container_name: app-php
+    ports:
+      - "80:80"
+    env_file:
+      - .env
+    restart: unless-stopped
