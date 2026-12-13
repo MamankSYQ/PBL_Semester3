@@ -29,7 +29,7 @@ Selain fitur berdasarkan role, aplikasi juga menyediakan pencarian data pelangga
 
 ## Struktur database (PDM)
 
-Database WASHUP menggunakan PostgreSQL dan terdiri dari **14 tabel**. Diagram berikut ditulis langsung menggunakan Mermaid di file README ini. GitHub akan menampilkan kode Mermaid sebagai diagram tabel dan garis relasi saat README dibuka, sehingga tidak membutuhkan gambar PNG, SVG, atau file diagram terpisah.
+Database WASHUP menggunakan PostgreSQL dan terdiri dari **14 tabel**.
 
 ```mermaid
 erDiagram
