@@ -2785,9 +2785,18 @@ function setupAdminVerificationPage() {
   }
 
   const search = document.querySelector("#verification-search");
-  const pendingCount = document.querySelector("#verification-pending-count");
-  const tableBody = document.querySelector("#verification-table-body");
-  const emptyState = document.querySelector("#verification-empty");
+  // Tiga card terpisah: Absensi Masuk, Absensi Keluar, dan Izin/Sakit (hanya tampil jika ada datanya).
+  const sections = {};
+  ["checkIn", "checkOut", "leave"].forEach((name) => {
+    const key = name.toLowerCase();
+    sections[name] = {
+      panel: document.querySelector(`#verification-panel-${name}`),
+      body: document.querySelector(`#verification-${key}-body`),
+      empty: document.querySelector(`#verification-${key}-empty`),
+      count: document.querySelector(`#verification-${key}-count`),
+    };
+  });
+  const sectionList = Object.values(sections);
   const review = document.querySelector("#verification-review");
   const reviewTitle = document.querySelector("#verification-review-title");
   const reviewInfo = document.querySelector("#verification-review-info");
@@ -2796,7 +2805,7 @@ function setupAdminVerificationPage() {
   const confirmButton = document.querySelector("#verification-confirm");
   const actionHint = document.querySelector("#verification-action-hint");
   const notice = document.querySelector("#verification-notice");
-  if (!search || !pendingCount || !tableBody || !emptyState || !review || !reviewTitle || !reviewInfo || !photoWrap || !partnerStatus || !confirmButton || !actionHint || !notice) return;
+  if (!search || sectionList.some((item) => !item.panel || !item.body || !item.empty || !item.count) || !review || !reviewTitle || !reviewInfo || !photoWrap || !partnerStatus || !confirmButton || !actionHint || !notice) return;
 
   const kindLabels = { checkIn: "Masuk", checkOut: "Keluar" };
   const verificationFields = {
@@ -2856,6 +2865,9 @@ function setupAdminVerificationPage() {
     const partnerTime = record[partnerFields.time];
 
     review.hidden = false;
+    // Panel tinjau muncul di card tempat tombol Tinjau/Detail diklik (Masuk atau Keluar).
+    const targetPanel = sections[selected.kind].panel;
+    if (review.parentElement !== targetPanel) targetPanel.append(review);
     reviewTitle.textContent = `Tinjau absensi ${kindLabel.toLowerCase()} · ${employeeName}`;
     reviewInfo.textContent = `${dateLabel} • ${shiftInfo} • ${kindLabel} ${formatTime(time)}`;
     photoWrap.replaceChildren();
@@ -2883,62 +2895,55 @@ function setupAdminVerificationPage() {
     actionHint.textContent = checkoutBlocked ? "Verifikasi absensi masuk terlebih dahulu sebelum memverifikasi absensi keluar." : "";
   }
 
+  const isLeave = (record) => ["Izin", "Sakit"].includes(record.status);
+  const appendCells = (row, values) => values.forEach((value) => {
+    const cell = document.createElement("td");
+    cell.textContent = value;
+    row.append(cell);
+  });
+
   function render() {
     const records = getAttendanceRecords();
-    const tableWrap = tableBody.closest(".verification-table-wrap");
-    const scrollLeft = tableWrap?.scrollLeft || 0;
+    const scrollPositions = sectionList.map((item) => item.body.closest(".verification-table-wrap")?.scrollLeft || 0);
     const query = search.value.trim().toLowerCase();
-    const pending = records.reduce((total, record) => total + ["checkIn", "checkOut"].filter((kind) => record[verificationFields[kind].time] && record[verificationFields[kind].verified] !== true).length, 0);
-    pendingCount.textContent = `${pending} perlu verifikasi`;
+    const pendingFor = (kind) => records.filter((record) => !isLeave(record) && record[verificationFields[kind].time] && record[verificationFields[kind].verified] !== true).length;
+    ["checkIn", "checkOut"].forEach((kind) => {
+      sections[kind].count.textContent = `${pendingFor(kind)} perlu verifikasi`;
+    });
+    sections.leave.count.textContent = `${records.filter(isLeave).length} tercatat`;
 
     const filteredRecords = records
       .map((record, recordIndex) => ({ record, recordIndex }))
       .filter(({ record }) => String(record.employeeName || "").toLowerCase().includes(query))
       .sort((first, second) => normalizedDate(second.record.date).localeCompare(normalizedDate(first.record.date)));
 
-    tableBody.replaceChildren();
-    emptyState.hidden = filteredRecords.length > 0;
-    const emptyHeading = emptyState.querySelector("h3");
-    const emptyDescription = emptyState.querySelector("p");
-    if (!records.length) {
-      if (emptyHeading) emptyHeading.textContent = "Belum ada absensi petugas.";
-      if (emptyDescription) emptyDescription.textContent = "Data absensi akan muncul setelah petugas melakukan absen.";
-    } else if (!filteredRecords.length) {
-      if (emptyHeading) emptyHeading.textContent = "Absensi tidak ditemukan.";
-      if (emptyDescription) emptyDescription.textContent = "Coba kata kunci nama karyawan yang lain.";
-    }
+    sectionList.forEach((item) => item.body.replaceChildren());
+    const rowCounts = { checkIn: 0, checkOut: 0, leave: 0 };
 
     filteredRecords.forEach(({ record, recordIndex }) => {
-      if (["Izin", "Sakit"].includes(record.status)) {
+      if (isLeave(record)) {
         const row = document.createElement("tr");
-        [String(record.employeeName || "Karyawan"), formatDate(record.date), "—", record.status, String(record.reason || "Keterangan tidak tersedia")].forEach((value) => {
-          const cell = document.createElement("td"); cell.textContent = value; row.append(cell);
-        });
+        appendCells(row, [String(record.employeeName || "Karyawan"), formatDate(record.date), record.status, String(record.reason || "Keterangan tidak tersedia")]);
         const statusCell = document.createElement("td");
         const statusBadge = document.createElement("span");
         statusBadge.className = "verification-status verification-status-pending";
         statusBadge.textContent = "Tercatat";
-        statusCell.append(statusBadge); row.append(statusCell);
-        const actionCell = document.createElement("td"); actionCell.textContent = "—"; row.append(actionCell);
-        tableBody.append(row);
+        statusCell.append(statusBadge);
+        row.append(statusCell);
+        sections.leave.body.append(row);
+        rowCounts.leave += 1;
         return;
       }
       ["checkIn", "checkOut"].forEach((kind) => {
         const status = statusFor(record, kind);
         const row = document.createElement("tr");
         if (selected?.recordIndex === recordIndex && selected.kind === kind) row.classList.add("is-selected");
-        const values = [
+        appendCells(row, [
           String(record.employeeName || "Petugas"),
           formatDate(record.date),
           formatShift(record.shift),
-          kindLabels[kind],
           formatTime(record[verificationFields[kind].time]),
-        ];
-        values.forEach((value) => {
-          const cell = document.createElement("td");
-          cell.textContent = value;
-          row.append(cell);
-        });
+        ]);
 
         const statusCell = document.createElement("td");
         const statusBadge = document.createElement("span");
@@ -2964,21 +2969,51 @@ function setupAdminVerificationPage() {
           actionCell.append(action);
         }
         row.append(actionCell);
-        tableBody.append(row);
+        sections[kind].body.append(row);
+        rowCounts[kind] += 1;
       });
     });
 
+    // Keadaan kosong per card. Card Izin/Sakit disembunyikan sepenuhnya bila memang belum ada datanya.
+    const hasAttendance = records.some((record) => !isLeave(record));
+    [["checkIn", hasAttendance], ["checkOut", hasAttendance], ["leave", records.some(isLeave)]].forEach(([name, hasAny]) => {
+      const item = sections[name];
+      item.empty.hidden = rowCounts[name] > 0;
+      if (name === "leave") item.panel.hidden = !hasAny;
+      if (rowCounts[name] > 0) return;
+      const heading = item.empty.querySelector("h3");
+      const description = item.empty.querySelector("p");
+      if (!hasAny) {
+        // Teks bawaan dari HTML ("Belum ada ...") dipakai kembali.
+        if (heading && item.empty.dataset.defaultTitle) heading.textContent = item.empty.dataset.defaultTitle;
+        if (description && item.empty.dataset.defaultText) description.textContent = item.empty.dataset.defaultText;
+      } else {
+        if (heading) heading.textContent = "Absensi tidak ditemukan.";
+        if (description) description.textContent = "Coba kata kunci nama karyawan yang lain.";
+      }
+    });
+
     renderReview(records);
-    if (tableWrap) tableWrap.scrollLeft = scrollLeft;
+    sectionList.forEach((item, index) => {
+      const wrap = item.body.closest(".verification-table-wrap");
+      if (wrap) wrap.scrollLeft = scrollPositions[index];
+    });
   }
 
-  tableBody.addEventListener("click", (event) => {
+  // Simpan teks kosong bawaan dari HTML agar bisa dipulihkan setelah pencarian dikosongkan.
+  sectionList.forEach((item) => {
+    item.empty.dataset.defaultTitle = item.empty.querySelector("h3")?.textContent || "";
+    item.empty.dataset.defaultText = item.empty.querySelector("p")?.textContent || "";
+  });
+
+  const handleRowAction = (event) => {
     const action = event.target.closest("button.verification-row-action");
     if (!action) return;
     selected = { recordIndex: Number(action.dataset.recordIndex), kind: action.dataset.kind };
     setNotice("");
     render();
-  });
+  };
+  sectionList.forEach((item) => item.body.addEventListener("click", handleRowAction));
   search.addEventListener("input", () => {
     selected = null;
     setNotice("");

@@ -428,7 +428,9 @@ function paginateTable(tbody, { pageSize = 5, label } = {}) {
 function mountTablePagination() {
   [
     ["master-table-body", "Navigasi halaman data"],
-    ["verification-table-body", "Navigasi halaman verifikasi absensi"],
+    ["verification-checkin-body", "Navigasi halaman absensi masuk"],
+    ["verification-checkout-body", "Navigasi halaman absensi keluar"],
+    ["verification-leave-body", "Navigasi halaman izin dan sakit"],
     ["expense-table-body", "Navigasi halaman pengeluaran"],
     ["admin-recent-body", "Navigasi halaman aktivitas terbaru"],
     ["owner-recent-body", "Navigasi halaman transaksi terbaru"],

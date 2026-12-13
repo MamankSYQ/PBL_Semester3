@@ -1003,14 +1003,14 @@ tbody > tr[hidden] { display: none !important; }
 
 
 /* ADMIN VERIFIKASI ABSENSI — ukuran empty state disamakan dengan halaman role lain */
-:root:root body.admin-verification-page #verification-empty.queue-empty h3 {
+:root:root body.admin-verification-page .verification-empty.queue-empty h3 {
   font-size: 18px !important;
   line-height: 1.4 !important;
   font-weight: 600 !important;
   letter-spacing: .02em !important;
   margin: 0 0 6px !important;
 }
-:root:root body.admin-verification-page #verification-empty.queue-empty p {
+:root:root body.admin-verification-page .verification-empty.queue-empty p {
   font-size: 12px !important;
   line-height: 1.5 !important;
   font-weight: 500 !important;
@@ -1986,3 +1986,26 @@ tbody > tr[hidden] { display: none !important; }
     overflow-wrap: normal !important;
   }
 }
+
+
+/* =========================================================
+   VERIFIKASI ABSENSI (Admin) — card Absensi Masuk, Absensi Keluar, dan Izin/Sakit dipisah.
+   Jarak antar card (pencarian → Masuk → Keluar → Izin/Sakit) seragam 24px; tiap card setinggi isinya
+   (bukan min-height 425px bawaan halaman master) supaya card pendek tidak menyisakan ruang kosong.
+   ========================================================= */
+:root:root body.admin-verification-page .dashboard-main.verification-main {
+  display: flex !important; flex-direction: column !important; gap: 24px !important;
+}
+:root:root body.admin-verification-page .verification-main > :is(.queue-toolbar, .verification-list-panel) {
+  margin-top: 0 !important; margin-bottom: 0 !important;
+}
+:root:root body.admin-verification-page .verification-list-panel {
+  min-height: 0 !important; width: 100% !important; padding: 24px !important;
+}
+:root:root body.admin-verification-page .verification-list-panel[hidden] { display: none !important; }
+:root:root body.admin-verification-page .verification-table { min-width: 760px !important; }
+/* Pagination tiap card mengikuti jarak yang sama dengan tabelnya. */
+:root:root body.admin-verification-page .verification-list-panel > .wu-pager { margin-top: 16px !important; }
+:root:root body.admin-verification-page .verification-list-panel > .wu-pager[hidden] { display: none !important; }
+/* Kartu kosong: jarak atas-bawah seimbang. */
+:root:root body.admin-verification-page .verification-list-panel > .verification-empty:not([hidden]) { padding: 28px 8px 12px !important; }
