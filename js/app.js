@@ -2739,7 +2739,16 @@ function setupAdminDashboard() {
     const latestTransactionDate = validDate(recentTransactions[0]?.createdAt);
     if (latestTransactionDate) {
       const minutesAgo = Math.max(0, Math.floor((Date.now() - latestTransactionDate.getTime()) / 60000));
-      recentCount.textContent = minutesAgo < 1 ? "baru saja" : `${minutesAgo} menit lalu`;
+      // Selisih waktu ditampilkan sebagai kombinasi jam + menit, mis. 973 menit -> "16 jam 13 menit lalu".
+      const hoursAgo = Math.floor(minutesAgo / 60);
+      const restMinutes = minutesAgo % 60;
+      recentCount.textContent = minutesAgo < 1
+        ? "baru saja"
+        : hoursAgo < 1
+          ? `${restMinutes} menit lalu`
+          : restMinutes === 0
+            ? `${hoursAgo} jam lalu`
+            : `${hoursAgo} jam ${restMinutes} menit lalu`;
       recentCount.hidden = false;
     } else {
       recentCount.textContent = "";

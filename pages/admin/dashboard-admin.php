@@ -182,6 +182,6 @@ $u = require_role('Admin');
     </div>
 
     <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+    <script src="../../js/app.js?v=20261214-time-format"></script>
   </body>
 </html>
