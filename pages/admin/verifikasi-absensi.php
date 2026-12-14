@@ -23,7 +23,7 @@ $u = require_role('Admin');
     <link rel="stylesheet" href="../../css/admin-master.css?v=20261113-account-phone-v1" />
     <link rel="stylesheet" href="../../css/admin.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-verification-cards" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="admin-verification-page master-page" data-role="Admin" data-page="verification" data-title="Verifikasi Absensi" data-logout-id="verification-logout">
     <div class="dashboard-shell">

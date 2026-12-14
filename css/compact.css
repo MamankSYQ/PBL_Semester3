@@ -2009,3 +2009,51 @@ tbody > tr[hidden] { display: none !important; }
 :root:root body.admin-verification-page .verification-list-panel > .wu-pager[hidden] { display: none !important; }
 /* Kartu kosong: jarak atas-bawah seimbang. */
 :root:root body.admin-verification-page .verification-list-panel > .verification-empty:not([hidden]) { padding: 28px 8px 12px !important; }
+
+
+/* =========================================================
+   FOOTER HP (layar <= 640px) — disusun bertingkat dan rata tengah di SEMUA halaman/role.
+   Dua kelompok yang sebelumnya dipaksa sebaris saling menyempit dan masing-masing patah jadi dua baris;
+   sekarang tiap kelompok mendapat satu baris penuh:
+     (c) 2026 WASHUP - judul halaman
+     Maju Bersama Car Wash 2 - Kota Malang
+   Garis atas tetap sejajar tepi kartu (margin kiri/kanan dari --wu-footer-inset-l/r).
+   Layar > 640px tetap memakai tata letak kiri-kanan di atas.
+   ========================================================= */
+@media (max-width: 640px) {
+  :root:root body:is(.admin-dashboard-page, .master-page, .owner-page, .petugas-page, .kasir-page) .dashboard-footer {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 14px 0 16px !important;
+    font-size: clamp(10.5px, 3vw, 12px) !important;
+    line-height: 1.5 !important;
+    text-align: center !important;
+  }
+  :root:root body:is(.admin-dashboard-page, .master-page, .owner-page, .petugas-page, .kasir-page) .dashboard-footer .footer-copy {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 4px 8px !important;
+    text-align: center !important;
+  }
+  :root:root body:is(.admin-dashboard-page, .master-page, .owner-page, .petugas-page, .kasir-page) .dashboard-footer .footer-copy > .c-icon-circle {
+    flex: 0 0 20px !important;
+    width: 20px !important;
+    height: 20px !important;
+  }
+  :root:root body:is(.admin-dashboard-page, .master-page, .owner-page, .petugas-page, .kasir-page) .dashboard-footer .footer-copy > span:last-child {
+    flex: 0 1 auto !important;
+    overflow-wrap: break-word !important;
+    text-align: center !important;
+  }
+  :root:root body:is(.admin-dashboard-page, .master-page, .owner-page, .petugas-page, .kasir-page) .dashboard-footer .footer-location {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    text-align: center !important;
+  }
+}

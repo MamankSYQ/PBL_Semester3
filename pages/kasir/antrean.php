@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="dashboard-page kasir-dashboard-page queue-page kasir-queue-page kasir-page" data-role="Kasir" data-page="queue" data-title="Antrean" data-footer="Antrean Kendaraan" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">

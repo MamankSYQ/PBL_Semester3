@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="dashboard-page kasir-dashboard-page payment-page kasir-payment-page kasir-page" data-role="Kasir" data-page="payment" data-title="Pembayaran" data-logout-id="payment-logout">
     <div class="dashboard-shell">
@@ -140,8 +140,7 @@ $u = require_role('Kasir');
         <div data-component="footer"></div>
 </div>
     </div>
-
-
+    
     <div class="payment-receipt-overlay" id="payment-receipt-overlay" hidden aria-hidden="true">
       <div class="payment-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="payment-receipt-title">
         <div class="payment-receipt-actions"><span class="payment-receipt-success"><span aria-hidden="true">✓</span> Pembayaran berhasil dikonfirmasi</span><button type="button" class="payment-receipt-close" id="payment-receipt-close" aria-label="Tutup struk">×</button></div>

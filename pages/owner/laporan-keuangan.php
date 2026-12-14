@@ -22,7 +22,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="owner-page owner-finance-page" data-role="Owner" data-page="finance" data-title="Laporan Keuangan" data-logout-id="owner-logout">
     <div class="dashboard-shell">

@@ -22,7 +22,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-schedule-spacing-v9" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
     <link rel="stylesheet" href="../../css/shift-schedule-owner.css?v=20261113-owner-shift-type-v2" />
   </head>
   <body class="owner-page owner-schedule-page" data-role="Owner" data-page="schedule" data-title="Jadwal Shift Karyawan" data-logout-id="owner-logout">

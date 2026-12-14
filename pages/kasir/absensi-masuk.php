@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261122-attendance-modal-recap-eye-v5" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="petugas-page kasir-page kasir-attendance-page petugas-attendance-page" data-role="Kasir" data-page="checkin" data-attendance-mode="in" data-title="Absensi Masuk" data-logout-id="attendance-logout">
     <div class="dashboard-shell">

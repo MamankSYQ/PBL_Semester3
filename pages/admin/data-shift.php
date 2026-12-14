@@ -22,7 +22,7 @@ $u = require_role('Admin');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/admin-master.css?v=20261113-account-phone-v1" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
     <link rel="stylesheet" href="../../css/shift-schedule.css?v=20261114-employee-name-semibold" />
     <link rel="stylesheet" href="../../css/shift-schedule-owner.css" />
   </head>

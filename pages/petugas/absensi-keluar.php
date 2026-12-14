@@ -22,7 +22,7 @@ $u = require_role('Petugas');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261114-photo-recap-v2" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="petugas-page petugas-attendance-page" data-role="Petugas" data-page="checkout" data-attendance-mode="out" data-title="Absensi Keluar" data-logout-id="attendance-logout">
     <div class="dashboard-shell">

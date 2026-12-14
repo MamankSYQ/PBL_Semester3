@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261122-recap-seven-columns-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261210-footer-final" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
   </head>
   <body class="petugas-page kasir-page kasir-recap-page petugas-recap-page" data-role="Kasir" data-page="recap" data-title="Rekap Absensi" data-logout-id="attendance-logout">
     <div class="dashboard-shell">
