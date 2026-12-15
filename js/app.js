@@ -798,6 +798,16 @@ function setupTransactionForm() {
     errors.service.textContent = "";
     updateSummary();
   });
+  // Nama hanya huruf (dan spasi); telepon hanya angka. Karakter lain dibuang saat mengetik/menempel.
+  const NAME_PATTERN = /^[\p{L}]+(?: [\p{L}]+)*$/u;
+  inputs.customerName.addEventListener("input", () => {
+    const cleaned = inputs.customerName.value.replace(/[^\p{L} ]+/gu, "").replace(/ {2,}/g, " ");
+    if (cleaned !== inputs.customerName.value) inputs.customerName.value = cleaned;
+  });
+  inputs.customerPhone.addEventListener("input", () => {
+    const cleaned = inputs.customerPhone.value.replace(/\D+/g, "").slice(0, 13);
+    if (cleaned !== inputs.customerPhone.value) inputs.customerPhone.value = cleaned;
+  });
   Object.values(inputs).forEach((input) => {
     input.addEventListener("input", () => {
       updateSummary();
@@ -823,8 +833,17 @@ function setupTransactionForm() {
         hasError = true;
       }
     });
-    if (inputs.customerPhone.value.trim().length > 20) {
-      errors.customerPhone.textContent = "Nomor telepon maksimal 20 karakter.";
+    const nameValue = inputs.customerName.value.trim();
+    if (nameValue && !NAME_PATTERN.test(nameValue)) {
+      errors.customerName.textContent = "Nama hanya boleh berisi huruf.";
+      hasError = true;
+    }
+    const phoneValue = inputs.customerPhone.value.trim();
+    if (phoneValue && !/^\d+$/.test(phoneValue)) {
+      errors.customerPhone.textContent = "Nomor telepon hanya boleh berisi angka.";
+      hasError = true;
+    } else if (phoneValue && (phoneValue.length < 10 || phoneValue.length > 13)) {
+      errors.customerPhone.textContent = "Nomor telepon harus terdiri dari 10–13 digit.";
       hasError = true;
     }
     if (inputs.customerEmail.value.trim() && (inputs.customerEmail.value.trim().length > 255 || !EMAIL_PATTERN.test(inputs.customerEmail.value.trim()))) {
@@ -2642,7 +2661,7 @@ function setupAdminDashboard() {
     }).slice(0, 5);
     const activeQueue = transactions.filter((transaction) => transaction.serviceStatus === "Menunggu" || transaction.serviceStatus === "Sedang Dicuci").length;
     const waitingForCashier = transactions.filter((transaction) => transaction.serviceStatus === "Selesai" && transaction.paymentStatus === "Belum Dibayar").length;
-    const verifiedCheckIns = todayAttendance.filter((record) => record.checkInVerified === true).length;
+    const verifiedCheckIns = todayAttendance.filter((record) => record.checkInVerified === true && !["Izin", "Sakit"].includes(record.status)).length;
     const totalRevenue = transactions.reduce((sum, transaction) => {
       const paymentDate = transaction.paidAt || transaction.createdAt;
       if (transaction.paymentStatus !== "Lunas" || !isToday(paymentDate, todayKey)) return sum;
@@ -2820,6 +2839,8 @@ function setupAdminVerificationPage() {
   const verificationFields = {
     checkIn: { time: "checkIn", photo: "checkInPhoto", verified: "checkInVerified", verifiedAt: "checkInVerifiedAt" },
     checkOut: { time: "checkOut", photo: "checkOutPhoto", verified: "checkOutVerified", verifiedAt: "checkOutVerifiedAt" },
+    // Izin/Sakit tidak punya jam/foto; verifikasinya memakai kolom verifikasi_masuk (checkInVerified) di database.
+    leave: { time: null, photo: null, verified: "checkInVerified", verifiedAt: "checkInVerifiedAt" },
   };
   let selected = null;
   const setNotice = (message, isError = false) => {
@@ -2841,6 +2862,7 @@ function setupAdminVerificationPage() {
   const formatShift = (value) => String(value || "").replace(/^Shift\s+/i, "").trim() || "—";
   const statusFor = (record, kind) => {
     const fields = verificationFields[kind];
+    if (kind === "leave") return record[fields.verified] === true ? "Terverifikasi" : "Perlu verifikasi";
     if (!record[fields.time]) return "Belum diajukan";
     return record[fields.verified] === true ? "Terverifikasi" : "Perlu verifikasi";
   };
@@ -2857,6 +2879,28 @@ function setupAdminVerificationPage() {
     const record = currentSelectedRecord(records);
     if (!record || !selected || !verificationFields[selected.kind]) {
       review.hidden = true;
+      return;
+    }
+
+    if (selected.kind === "leave") {
+      const leaveLabel = String(record.status || "Izin");
+      const leaveName = String(record.employeeName || "Petugas");
+      review.hidden = false;
+      const leavePanel = sections.leave.panel;
+      if (review.parentElement !== leavePanel) leavePanel.append(review);
+      reviewTitle.textContent = `Tinjau ${leaveLabel.toLowerCase()} · ${leaveName}`;
+      reviewInfo.textContent = `${formatDate(record.date)} • ${leaveLabel}`;
+      photoWrap.replaceChildren();
+      const leaveBadge = document.createElement("p");
+      leaveBadge.textContent = leaveLabel;
+      photoWrap.append(leaveBadge);
+      partnerStatus.textContent = `Keterangan: ${String(record.reason || "Keterangan tidak tersedia")}`;
+      const leaveVerified = record.checkInVerified === true;
+      confirmButton.hidden = leaveVerified;
+      confirmButton.disabled = false;
+      confirmButton.textContent = `Verifikasi ${leaveLabel}`;
+      actionHint.hidden = true;
+      actionHint.textContent = "";
       return;
     }
 
@@ -2919,7 +2963,7 @@ function setupAdminVerificationPage() {
     ["checkIn", "checkOut"].forEach((kind) => {
       sections[kind].count.textContent = `${pendingFor(kind)} perlu verifikasi`;
     });
-    sections.leave.count.textContent = `${records.filter(isLeave).length} tercatat`;
+    sections.leave.count.textContent = `${records.filter((record) => isLeave(record) && record.checkInVerified !== true).length} perlu verifikasi`;
 
     const filteredRecords = records
       .map((record, recordIndex) => ({ record, recordIndex }))
@@ -2933,12 +2977,24 @@ function setupAdminVerificationPage() {
       if (isLeave(record)) {
         const row = document.createElement("tr");
         appendCells(row, [String(record.employeeName || "Karyawan"), formatDate(record.date), record.status, String(record.reason || "Keterangan tidak tersedia")]);
+        if (selected?.recordIndex === recordIndex && selected.kind === "leave") row.classList.add("is-selected");
+        const leaveStatus = statusFor(record, "leave");
         const statusCell = document.createElement("td");
         const statusBadge = document.createElement("span");
-        statusBadge.className = "verification-status verification-status-pending";
-        statusBadge.textContent = "Tercatat";
+        statusBadge.className = `verification-status verification-status-${leaveStatus === "Terverifikasi" ? "verified" : "pending"}`;
+        statusBadge.textContent = leaveStatus;
         statusCell.append(statusBadge);
         row.append(statusCell);
+        const leaveActionCell = document.createElement("td");
+        const leaveAction = document.createElement("button");
+        leaveAction.type = "button";
+        leaveAction.className = "verification-row-action table-action-detail";
+        leaveAction.dataset.recordIndex = String(recordIndex);
+        leaveAction.dataset.kind = "leave";
+        leaveAction.textContent = leaveStatus === "Terverifikasi" ? "Detail" : "Tinjau";
+        if (selected?.recordIndex === recordIndex && selected.kind === "leave") leaveAction.classList.add("is-selected");
+        leaveActionCell.append(leaveAction);
+        row.append(leaveActionCell);
         sections.leave.body.append(row);
         rowCounts.leave += 1;
         return;
@@ -3037,6 +3093,26 @@ function setupAdminVerificationPage() {
       return;
     }
     const fields = verificationFields[selected.kind];
+    if (selected.kind === "leave") {
+      if (!isLeave(record)) {
+        setNotice("Catatan izin/sakit tidak ditemukan. Muat ulang halaman dan coba lagi.", true);
+        return;
+      }
+      if (record.checkInVerified === true) {
+        setNotice(`${record.status} ini sudah terverifikasi.`);
+        render();
+        return;
+      }
+      records[selected.recordIndex] = { ...record, checkInVerified: true, checkInVerifiedAt: new Date().toISOString() };
+      try {
+        localStorage.setItem(attendanceStorageKey, JSON.stringify(records));
+        setNotice(`${record.status} ${String(record.employeeName || "Petugas")} berhasil diverifikasi.`);
+        render();
+      } catch {
+        setNotice("Verifikasi tidak dapat disimpan. Periksa ruang penyimpanan browser dan coba lagi.", true);
+      }
+      return;
+    }
     if (!record[fields.time]) {
       setNotice("Absensi belum diajukan dan tidak dapat diverifikasi.", true);
       return;

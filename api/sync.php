@@ -103,6 +103,20 @@ function valid_phone($v, bool $required = true): string {
   if (mb_strlen($p) > 20) throw new UserError('Nomor telepon maksimal 20 karakter.');
   return $p;
 }
+// Validasi ketat untuk transaksi baru: nama hanya huruf (boleh spasi), telepon hanya angka 10-13 digit.
+function valid_customer_name($v): string {
+  $n = trim((string)$v);
+  if ($n === '') throw new UserError('Nama pelanggan wajib diisi.');
+  if (!preg_match('/^\p{L}+(?: \p{L}+)*$/u', $n)) throw new UserError('Nama hanya boleh berisi huruf.');
+  return $n;
+}
+function valid_phone_digits($v): string {
+  $p = trim((string)$v);
+  if ($p === '') throw new UserError('Nomor telepon wajib diisi.');
+  if (!preg_match('/^\d+$/', $p)) throw new UserError('Nomor telepon hanya boleh berisi angka.');
+  if (strlen($p) < 10 || strlen($p) > 13) throw new UserError('Nomor telepon harus terdiri dari 10–13 digit.');
+  return $p;
+}
 function hhmm_ok(?string $v, string $label): string {
   if (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$v)) throw new UserError("$label tidak valid.");
   return $v;
@@ -249,7 +263,7 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
   foreach ($ops as $op) {
     if ($op['op'] === 'create') {
       $r = $op['record'];
-      $nama = need_text($r['customerName'] ?? null, 'Nama pelanggan'); $plat = strtoupper(need_text($r['plateNumber'] ?? null, 'Nomor plat'));
+      $nama = valid_customer_name($r['customerName'] ?? null); $plat = strtoupper(need_text($r['plateNumber'] ?? null, 'Nomor plat'));
       $jenis = $r['vehicleType'] ?? ''; if (!in_array($jenis, ['Mobil', 'Motor'], true)) throw new UserError('Jenis kendaraan tidak valid.');
       $ly = find_layanan($db, (string)($r['service'] ?? ''), $jenis);
       if ($ly['status_layanan'] !== 'Aktif') throw new UserError('Layanan ini sedang nonaktif.');
@@ -263,7 +277,7 @@ function sync_transactions(PDO $db, array $u, array $ops): array {
         $n = 1 + (int)$db->query('SELECT COALESCE(MAX(nomor_antrean), 0) FROM antrean WHERE tanggal_antrean = CURRENT_DATE AND deleted_at IS NULL')->fetchColumn();
         $idAnt = ins_id($db, 'INSERT INTO antrean (nomor_antrean) VALUES (?)', [$n], 'id_antrean');
       }
-      $telepon = valid_phone($r['customerPhone'] ?? null); $email = valid_email($r['customerEmail'] ?? null);
+      $telepon = valid_phone_digits($r['customerPhone'] ?? null); $email = valid_email($r['customerEmail'] ?? null);
       // Member baru = email yang belum pernah tercatat. Pelanggan lama tidak dikirimi ulang.
       $st = $db->prepare('SELECT 1 FROM pelanggan WHERE LOWER(email) = ? LIMIT 1');
       $st->execute([$email]);

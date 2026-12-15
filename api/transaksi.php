@@ -6,11 +6,12 @@ require __DIR__ . '/../includes/auth.php';
 $u = api_guard(['Kasir'], true);
 $in = body(); $db = db();
 $nama = trim($in['nama'] ?? ''); $plat = strtoupper(trim($in['plat'] ?? ''));
+if ($nama !== '' && !preg_match('/^\p{L}+(?: \p{L}+)*$/u', $nama)) json_out(['error' => 'Nama hanya boleh berisi huruf'], 422);
 if ($nama === '' || $plat === '' || empty($in['id_layanan'])) json_out(['error' => 'Data belum lengkap'], 422);
 $email = strtolower(trim((string)($in['email'] ?? '')));
 if ($email === '' || strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out(['error' => 'Email tidak valid'], 422);
 $telepon = trim((string)($in['telepon'] ?? ''));
-if ($telepon === '' || mb_strlen($telepon) > 20) json_out(['error' => 'Nomor telepon wajib diisi (maksimal 20 karakter)'], 422);
+if (!preg_match('/^\d{10,13}$/', $telepon)) json_out(['error' => 'Nomor telepon harus berupa angka 10–13 digit'], 422);
 
 // PostgreSQL: ambil ID baru lewat RETURNING (pengganti lastInsertId()).
 function ins_id(PDO $db, string $sql, array $params, string $pk): int {

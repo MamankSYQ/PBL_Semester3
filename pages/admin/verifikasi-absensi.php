@@ -130,7 +130,7 @@ $u = require_role('Admin');
                 <p class="eyebrow">IZIN DAN SAKIT</p>
                 <h2 id="verification-leave-title">Daftar Izin dan Sakit</h2>
               </div>
-              <span class="verification-pending-count" id="verification-leave-count">0 tercatat</span>
+              <span class="verification-pending-count" id="verification-leave-count">0 perlu verifikasi</span>
             </div>
             <div class="queue-table-wrap verification-table-wrap" tabindex="0">
               <table class="queue-full-table verification-table">
@@ -142,6 +142,7 @@ $u = require_role('Admin');
                     <th scope="col">JENIS</th>
                     <th scope="col">KETERANGAN</th>
                     <th scope="col">STATUS</th>
+                    <th scope="col">AKSI</th>
                   </tr>
                 </thead>
                 <tbody id="verification-leave-body"></tbody>
@@ -161,7 +162,7 @@ $u = require_role('Admin');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261214-verification-cards"></script>
-    <script src="../../js/app.js?v=20261214-verification-cards"></script>
+    <script src="../../js/components.js?v=20261214-verification-leave-v1"></script>
+    <script src="../../js/app.js?v=20261214-verification-leave-v1"></script>
   </body>
 </html>

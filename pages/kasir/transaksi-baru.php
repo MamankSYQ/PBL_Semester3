@@ -53,7 +53,7 @@ $u = require_role('Kasir');
                   </div>
                   <div class="form-field has-suggest">
                     <label for="customer-phone">Nomor Telepon</label>
-                    <input id="customer-phone" name="customerPhone" type="tel" placeholder="Masukkan Nomor Telepon" autocomplete="off" maxlength="20" />
+                    <input id="customer-phone" name="customerPhone" type="tel" inputmode="numeric" pattern="[0-9]{10,13}" placeholder="Masukkan Nomor Telepon" autocomplete="off" maxlength="13" />
                     <div class="customer-suggest" id="customer-suggest" role="listbox" aria-label="Pelanggan terdaftar" hidden></div>
                     <p class="field-error" id="customer-phone-error" aria-live="polite"></p>
                   </div>
