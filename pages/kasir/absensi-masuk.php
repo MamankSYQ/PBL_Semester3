@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261122-attendance-modal-recap-eye-v5" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="petugas-page kasir-page kasir-attendance-page petugas-attendance-page" data-role="Kasir" data-page="checkin" data-attendance-mode="in" data-title="Absensi Masuk" data-logout-id="attendance-logout">
     <div class="dashboard-shell">
@@ -78,7 +78,7 @@ $u = require_role('Kasir');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261122-attendance-profile-fix-v1"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

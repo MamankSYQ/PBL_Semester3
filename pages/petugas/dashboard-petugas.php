@@ -22,7 +22,7 @@ $u = require_role('Petugas');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261114-photo-recap-v2" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="petugas-page petugas-dashboard-page" data-role="Petugas" data-page="dashboard" data-title="Dashboard Petugas" data-logout-id="petugas-dashboard-logout">
     <div class="dashboard-shell">
@@ -122,7 +122,7 @@ $u = require_role('Petugas');
       </div>
       <p class="petugas-status-readonly-note">Status pengerjaan diperbarui oleh Kasir.</p>
     </dialog>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261114-petugas-readonly-v1"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

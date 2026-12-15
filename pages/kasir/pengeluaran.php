@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="dashboard-page kasir-dashboard-page kasir-expense-page kasir-page" data-role="Kasir" data-page="expenses" data-title="Pengeluaran" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">
@@ -148,7 +148,7 @@ $u = require_role('Kasir');
       </header>
       <img class="expense-proof-image" id="expense-proof-image" alt="" />
     </dialog>
-<script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261114-expense-module-merge-v1"></script>
+<script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

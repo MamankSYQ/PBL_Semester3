@@ -282,7 +282,7 @@
    ========================================================= */
 .wu-pager {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
-  gap: 7px; margin: 14px 0 0; padding: 0;
+  gap: 7px; margin: 0 0 14px; padding: 0;
 }
 .wu-pager[hidden] { display: none !important; }
 .wu-pager-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
@@ -1428,7 +1428,7 @@ tbody > tr[hidden] { display: none !important; }
    PAGINATION — ukuran lebih ringkas untuk seluruh role
    Efek hover timbul dan status aktif tetap dipertahankan.
    ========================================================= */
-.wu-pager { gap: 6px !important; }
+.wu-pager { gap: 6px !important; margin: 0 0 14px !important; padding: 0 !important; }
 .wu-pager-pages { gap: 6px !important; }
 .wu-pager .wu-pager-btn {
   min-width: 34px !important;
@@ -2005,7 +2005,7 @@ tbody > tr[hidden] { display: none !important; }
 :root:root body.admin-verification-page .verification-list-panel[hidden] { display: none !important; }
 :root:root body.admin-verification-page .verification-table { min-width: 760px !important; }
 /* Pagination tiap card mengikuti jarak yang sama dengan tabelnya. */
-:root:root body.admin-verification-page .verification-list-panel > .wu-pager { margin-top: 16px !important; }
+:root:root body.admin-verification-page .verification-list-panel > .wu-pager { margin: 0 0 16px !important; }
 :root:root body.admin-verification-page .verification-list-panel > .wu-pager[hidden] { display: none !important; }
 /* Kartu kosong: jarak atas-bawah seimbang. */
 :root:root body.admin-verification-page .verification-list-panel > .verification-empty:not([hidden]) { padding: 28px 8px 12px !important; }
@@ -2056,4 +2056,19 @@ tbody > tr[hidden] { display: none !important; }
     margin: 0 !important;
     text-align: center !important;
   }
+}
+
+/* ===== Pagination: pilihan jumlah data per halaman (5 / 10 / 50 / 100) ===== */
+.wu-pager .wu-pager-size {
+  display: inline-flex; align-items: center; gap: 8px; margin-right: auto;
+  color: var(--wu-text-muted, #4F7181); font: 600 .8125rem/1 var(--wu-font-body);
+}
+.wu-pager .wu-pager-size-select {
+  height: 40px; min-width: 64px; padding: 0 10px; box-sizing: border-box;
+  border: 1px solid #B3B3B3; border-radius: 8px; background: #FFFFFF;
+  color: var(--wu-text, #1D4A5A); font: 600 .875rem/1 var(--wu-font-body); cursor: pointer;
+}
+.wu-pager .wu-pager-size-select:focus-visible { outline: 3px solid rgba(128, 225, 255, .82); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .wu-pager .wu-pager-size { flex: 1 0 100%; margin-right: 0; }
 }

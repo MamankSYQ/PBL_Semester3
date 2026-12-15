@@ -503,14 +503,38 @@
 }
 
 /* Pagination master menggunakan komponen WashupPager yang juga dipakai tabel lain. */
-.master-page .queue-table-wrap + .wu-pager {
+.master-page .wu-pager {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  margin: 14px 0 0 !important;
+  margin: 0 0 14px !important;
   padding: 0 !important;
 }
-.master-page .queue-table-wrap + .wu-pager[hidden] {
+.master-page .wu-pager[hidden] {
   display: none !important;
+}
+
+/* ===== Akun Pengguna: kotak input sejajar garis judul; ikon mata di dalam kotak password ===== */
+.master-page[data-master="users"] .master-dialog .form-field input,
+.master-page[data-master="users"] .master-dialog .form-field select,
+.master-page[data-master="users"] .master-dialog .custom-select,
+.master-page[data-master="users"] .master-dialog .custom-select-trigger {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+.master-page[data-master="users"] .master-dialog .master-password-control {
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+}
+.master-page[data-master="users"] .master-dialog .master-password-control input {
+  padding-right: 42px !important;
+}
+.master-page[data-master="users"] .master-dialog .master-password-control .profile-password-toggle {
+  position: absolute !important;
+  top: 50% !important;
+  right: 8px !important;
+  transform: translateY(-50%) !important;
 }

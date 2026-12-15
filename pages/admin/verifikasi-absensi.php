@@ -23,7 +23,7 @@ $u = require_role('Admin');
     <link rel="stylesheet" href="../../css/admin-master.css?v=20261113-account-phone-v1" />
     <link rel="stylesheet" href="../../css/admin.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="admin-verification-page master-page" data-role="Admin" data-page="verification" data-title="Verifikasi Absensi" data-logout-id="verification-logout">
     <div class="dashboard-shell">
@@ -162,7 +162,7 @@ $u = require_role('Admin');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261214-verification-leave-v1"></script>
-    <script src="../../js/app.js?v=20261214-verification-leave-v1"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

@@ -22,7 +22,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261114-stats-chart-motion" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="owner-page owner-service-stats-page" data-role="Owner" data-page="stats" data-title="Statistik Layanan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -103,7 +103,7 @@ $u = require_role('Owner');
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261114-stats-chart-motion"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

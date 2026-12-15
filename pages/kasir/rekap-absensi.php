@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/petugas.css?v=20261122-recap-seven-columns-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="petugas-page kasir-page kasir-recap-page petugas-recap-page" data-role="Kasir" data-page="recap" data-title="Rekap Absensi" data-logout-id="attendance-logout">
     <div class="dashboard-shell">
@@ -72,6 +72,7 @@ $u = require_role('Kasir');
                 <span id="recap-employee-period">Kasir · Data s.d. -</span>
               </div>
             </div>
+            <nav class="attendance-pagination" id="attendance-pagination" aria-label="Halaman riwayat absensi"></nav>
             <div class="table-wrap attendance-recap-table-wrap" tabindex="0">
               <table class="queue-table attendance-recap-table">
                 <caption class="sr-only">Riwayat absensi Kasir</caption>
@@ -91,13 +92,12 @@ $u = require_role('Kasir');
             <div class="attendance-recap-empty" id="petugas-attendance-history-empty" hidden>
               Belum ada catatan absensi pada periode ini.
             </div>
-            <nav class="attendance-pagination" id="attendance-pagination" aria-label="Halaman riwayat absensi"></nav>
           </section>
         </main>
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261122-recap-four-cards-v9"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

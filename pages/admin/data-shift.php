@@ -22,7 +22,7 @@ $u = require_role('Admin');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/admin-master.css?v=20261113-account-phone-v1" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
     <link rel="stylesheet" href="../../css/shift-schedule.css?v=20261114-employee-name-semibold" />
     <link rel="stylesheet" href="../../css/shift-schedule-owner.css" />
   </head>
@@ -145,8 +145,8 @@ $u = require_role('Admin');
       <p class="ss-confirm-text" id="ss-confirm-text">Jadwal minggu ini akan diganti dengan jadwal minggu sebelumnya.</p>
       <div class="dialog-actions"><button class="secondary-dashboard-button" id="ss-confirm-cancel" type="button">Batal</button><button class="primary-button dashboard-action" id="ss-confirm-ok" type="button">Salin Jadwal</button></div>
     </dialog>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js?v=20261114-shift-delete-action"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
     <script src="../../js/shift-schedule.js?v=20261122-sunday-default-off-v1"></script>
     <script src="../../js/shift-schedule-day.js?v=20261122-sunday-default-off-v1"></script>
   </body>

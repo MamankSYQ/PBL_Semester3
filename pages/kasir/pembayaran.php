@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="dashboard-page kasir-dashboard-page payment-page kasir-payment-page kasir-page" data-role="Kasir" data-page="payment" data-title="Pembayaran" data-logout-id="payment-logout">
     <div class="dashboard-shell">
@@ -61,6 +61,7 @@ $u = require_role('Kasir');
 
             <div class="payment-workspace">
               <section class="payment-list-column" aria-label="Daftar transaksi pembayaran">
+                <nav class="wu-pager" id="payment-pager" aria-label="Navigasi halaman pembayaran" hidden></nav>
                 <div class="payment-table-wrap" tabindex="0">
                   <table class="payment-full-table payment-compact-table">
                     <caption class="sr-only">Daftar transaksi yang dapat diperiksa pembayarannya</caption>
@@ -82,7 +83,6 @@ $u = require_role('Kasir');
                   <p>Transaksi dari Kasir akan muncul setelah dibuat.</p>
                 </div>
                 <span class="sr-only" id="payment-result-count" aria-live="polite">0 transaksi</span>
-                <nav class="wu-pager" id="payment-pager" aria-label="Navigasi halaman pembayaran" hidden></nav>
               </section>
 
               <section class="payment-check-panel" aria-labelledby="payment-check-title">
@@ -157,7 +157,7 @@ $u = require_role('Kasir');
         <div class="payment-receipt-dialog-actions"><button type="button" class="payment-button-secondary" id="payment-receipt-done">Selesai</button><button type="button" class="payment-button-primary" id="payment-receipt-print">Cetak struk</button></div>
       </div>
     </div>
-<script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+<script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

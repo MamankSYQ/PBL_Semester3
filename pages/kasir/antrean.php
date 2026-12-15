@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="dashboard-page kasir-dashboard-page queue-page kasir-queue-page kasir-page" data-role="Kasir" data-page="queue" data-title="Antrean" data-footer="Antrean Kendaraan" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">
@@ -62,6 +62,7 @@ $u = require_role('Kasir');
               <p class="eyebrow">DATA TRANSAKSI</p>
               <h2 id="queue-list-title">Daftar Antrean</h2>
             </header>
+            <nav class="wu-pager" id="queue-pager" aria-label="Navigasi halaman antrean" hidden></nav>
             <div class="queue-table-wrap" tabindex="0">
               <table class="queue-page-table">
                 <caption class="sr-only">Daftar antrean kendaraan beserta status pengerjaan</caption>
@@ -87,7 +88,6 @@ $u = require_role('Kasir');
               <p>Buat transaksi baru untuk menambahkan kendaraan ke antrean.</p>
               <a class="queue-new-transaction-button" href="transaksi-baru.php"><span aria-hidden="true">＋</span> Transaksi Baru</a>
             </div>
-            <nav class="wu-pager" id="queue-pager" aria-label="Navigasi halaman antrean" hidden></nav>
             <p class="queue-result-count" id="queue-result-count" aria-live="polite">0 data</p>
           </section>
 </main>
@@ -148,7 +148,7 @@ $u = require_role('Kasir');
         <button type="button" class="queue-dialog-primary" id="queue-edit-save">Simpan Perubahan</button>
       </div>
     </dialog>
-<script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+<script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

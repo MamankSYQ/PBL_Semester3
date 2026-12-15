@@ -349,11 +349,55 @@ function pagerItems(total, current) {
   return items;
 }
 
-// Menggambar kontrol halaman ke dalam elemen <nav>. Disembunyikan jika hanya 1 halaman.
-function renderPager(nav, { page, total, onChange }) {
+// Jumlah baris per halaman: satu pilihan dipakai seragam di semua tabel dan diingat browser.
+const PAGE_SIZE_OPTIONS = [5, 10, 50, 100];
+const PAGE_SIZE_KEY = "washupTablePageSize";
+
+function getPageSize() {
+  try {
+    const saved = Number(localStorage.getItem(PAGE_SIZE_KEY));
+    if (PAGE_SIZE_OPTIONS.includes(saved)) return saved;
+  } catch (error) { /* penyimpanan tidak tersedia: pakai bawaan */ }
+  return PAGE_SIZE_OPTIONS[0];
+}
+
+function setPageSize(size) {
+  if (!PAGE_SIZE_OPTIONS.includes(size)) return;
+  try { localStorage.setItem(PAGE_SIZE_KEY, String(size)); } catch (error) { /* abaikan */ }
+}
+
+// Menggambar kontrol halaman ke dalam elemen <nav>: pilihan jumlah baris + nomor halaman.
+// `count` (jumlah seluruh data) opsional; kontrol hanya disembunyikan bila tidak ada data sama sekali.
+function renderPager(nav, { page, total, count, onChange }) {
   nav.replaceChildren();
-  nav.hidden = total <= 1;
-  if (total <= 1) return;
+  const size = getPageSize();
+  // Kontrol tetap tampil walau datanya sedikit; hanya disembunyikan bila tabel kosong.
+  const hide = typeof count === "number" && count === 0;
+  nav.hidden = hide;
+  if (hide) return;
+
+  const sizeLabel = document.createElement("label");
+  sizeLabel.className = "wu-pager-size";
+  const sizeText = document.createElement("span");
+  sizeText.textContent = "Tampilkan";
+  const sizeSelect = document.createElement("select");
+  sizeSelect.className = "wu-pager-size-select";
+  sizeSelect.setAttribute("aria-label", "Jumlah data per halaman");
+  PAGE_SIZE_OPTIONS.forEach((option) => {
+    const item = document.createElement("option");
+    item.value = String(option);
+    item.textContent = String(option);
+    item.selected = option === size;
+    sizeSelect.append(item);
+  });
+  sizeSelect.addEventListener("change", () => {
+    setPageSize(Number(sizeSelect.value));
+    onChange(1);
+  });
+  const sizeUnit = document.createElement("span");
+  sizeUnit.textContent = "data";
+  sizeLabel.append(sizeText, sizeSelect, sizeUnit);
+  nav.append(sizeLabel);
 
   const makeButton = (label, className, target, ariaLabel) => {
     const button = document.createElement("button");
@@ -390,13 +434,13 @@ function renderPager(nav, { page, total, onChange }) {
   nav.append(previous, pages, next);
 }
 
-// Membuat <nav class="wu-pager"> tepat setelah pembungkus tabel (atau memakai yang sudah ada).
+// Membuat <nav class="wu-pager"> tepat SEBELUM pembungkus tabel (atau memakai yang sudah ada).
 function ensurePager(anchor, id, label) {
   let nav = id ? document.getElementById(id) : null;
   if (!nav) {
     nav = document.createElement("nav");
     if (id) nav.id = id;
-    anchor.after(nav);
+    anchor.before(nav);
   }
   nav.classList.add("wu-pager");
   nav.setAttribute("aria-label", label || "Navigasi halaman tabel");
@@ -405,20 +449,22 @@ function ensurePager(anchor, id, label) {
 
 // Paginasi otomatis untuk <tbody> yang barisnya dirender skrip lain: baris di luar halaman
 // disembunyikan, dan kontrol halaman diperbarui setiap isi tabel berubah.
-function paginateTable(tbody, { pageSize = 5, label } = {}) {
+function paginateTable(tbody, { label } = {}) {
   const table = tbody?.closest("table");
   if (!table) return;
   const anchor = table.closest(".table-wrap, .queue-table-wrap, .history-table-wrap, .payment-table-wrap, .expense-table-wrap") || table;
   const nav = ensurePager(anchor, "", label || "Navigasi halaman tabel");
   let page = 1;
   const apply = () => {
-    const rows = [...tbody.children].filter((row) => row.tagName === "TR");
+    // Baris pesan ("Memuat data...", "Belum ada data") berupa sel colspan: bukan data, jangan dihitung.
+    const rows = [...tbody.children].filter((row) => row.tagName === "TR" && !row.querySelector("td[colspan]"));
+    const pageSize = getPageSize();
     const total = Math.max(1, Math.ceil(rows.length / pageSize));
     page = Math.min(Math.max(1, page), total);
     rows.forEach((row, index) => {
       row.hidden = index < (page - 1) * pageSize || index >= page * pageSize;
     });
-    renderPager(nav, { page, total, onChange: (target) => { page = target; apply(); } });
+    renderPager(nav, { page, total, count: rows.length, onChange: (target) => { page = target; apply(); } });
   };
   new MutationObserver(apply).observe(tbody, { childList: true });
   apply();
@@ -432,10 +478,10 @@ function mountTablePagination() {
     ["verification-checkout-body", "Navigasi halaman absensi keluar"],
     ["verification-leave-body", "Navigasi halaman izin dan sakit"],
     ["expense-table-body", "Navigasi halaman pengeluaran"],
-    ["admin-recent-body", "Navigasi halaman aktivitas terbaru"],
-    ["owner-recent-body", "Navigasi halaman transaksi terbaru"],
     ["owner-report-table-body", "Navigasi halaman laporan transaksi"],
     ["owner-attendance-body", "Navigasi halaman laporan karyawan"],
+    ["owner-attendance-detail-body", "Navigasi halaman rincian kehadiran"],
+    ["payroll-rows", "Navigasi halaman penggajian harian"],
     ["owner-income-body", "Navigasi halaman pemasukan"],
     ["owner-expense-body", "Navigasi halaman pengeluaran"],
     ["petugas-dashboard-body", "Navigasi halaman absensi terbaru"],
@@ -478,7 +524,7 @@ function mountEmptyIcons() {
 }
 
 window.renderIcon = renderIcon;
-window.WashupPager = { renderPager, ensurePager, paginateTable };
+window.WashupPager = { renderPager, ensurePager, paginateTable, getPageSize, setPageSize, PAGE_SIZE_OPTIONS };
 
 mountAppShell();
 markHeadings();

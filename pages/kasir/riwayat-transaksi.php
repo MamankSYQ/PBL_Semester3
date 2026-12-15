@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="history-page kasir-dashboard-page kasir-history-page kasir-page" data-role="Kasir" data-page="history" data-title="Riwayat Transaksi" data-logout-id="history-logout">
     <div class="dashboard-shell">
@@ -79,6 +79,7 @@ $u = require_role('Kasir');
               </div>
               <span class="sr-only" id="history-result-count">0 data</span>
             </header>
+            <nav class="wu-pager" id="history-pager" aria-label="Navigasi halaman riwayat transaksi" hidden></nav>
             <div class="history-table-wrap" tabindex="0">
               <table class="history-table">
                 <caption class="sr-only">Riwayat transaksi Kasir</caption>
@@ -112,7 +113,6 @@ $u = require_role('Kasir');
               <h3 id="history-empty-title">Belum ada riwayat transaksi.</h3>
               <p id="history-empty-message">Transaksi yang dibuat Kasir akan tampil di sini.</p>
             </div>
-            <nav class="wu-pager" id="history-pager" aria-label="Navigasi halaman riwayat transaksi" hidden></nav>
           </section>
 </main>
         <div data-component="footer"></div>
@@ -195,7 +195,7 @@ $u = require_role('Kasir');
         </div>
       </section>
     </div>
-<script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+<script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

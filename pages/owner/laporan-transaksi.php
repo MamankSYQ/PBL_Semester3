@@ -22,7 +22,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="owner-page owner-report-page" data-role="Owner" data-page="transactions" data-title="Laporan Transaksi" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -171,7 +171,7 @@ $u = require_role('Owner');
         <div><span>Waktu Transaksi</span><strong id="owner-report-detail-created-at">-</strong></div>
       </div>
     </dialog>
-    <script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
   </body>
 </html>

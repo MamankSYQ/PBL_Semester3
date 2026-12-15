@@ -68,7 +68,8 @@ if (currentYear) {
 }
 
 // Jumlah baris per halaman untuk semua tabel (paginasi seragam: Sebelumnya 1 2 Selanjutnya).
-const TABLE_PAGE_SIZE = 5;
+// Jumlah dipilih pengguna lewat kontrol "Tampilkan ... data" (WashupPager), bawaan 5.
+const tablePageSize = () => window.WashupPager?.getPageSize?.() ?? 5;
 
 const accounts = {};   // akun sekarang dikelola server (tabel karyawan)
 
@@ -316,6 +317,21 @@ function getTransactions() {
     return [];
   }
 }
+
+// Urutan tampil tabel: data yang paling baru ditambahkan berada di halaman pertama.
+// Waktu transaksi dipakai lebih dulu; bila sama, data yang lebih akhir masuk (indeks lebih besar) tampil di atas.
+function newestFirst(transactions) {
+  return transactions
+    .map((transaction, index) => ({ transaction, index }))
+    .sort((first, second) =>
+      (new Date(second.transaction.createdAt).getTime() || 0) - (new Date(first.transaction.createdAt).getTime() || 0)
+      || second.index - first.index)
+    .map(({ transaction }) => transaction);
+}
+
+// Untuk data tanpa waktu input yang andal (master data, pengeluaran): data baru selalu ditambahkan
+// di akhir daftar, jadi urutan dibalik agar yang terbaru tampil lebih dulu.
+const newestAddedFirst = (records) => [...records].reverse();
 
 function saveTransactions(transactions) {
   localStorage.setItem(transactionStorageKey, JSON.stringify(transactions));
@@ -684,7 +700,7 @@ function renderDashboardData() {
   }
 
   const transactions = getTransactions();
-  const queueRecords = transactions;
+  const queueRecords = newestFirst(transactions);
   const activeQueue = transactions.filter((transaction) => transaction.serviceStatus !== "Selesai");
   const statistics = {
     vehicles: transactions.length,
@@ -966,19 +982,19 @@ function setupQueuePage() {
   function filteredTransactions() {
     const search = searchInput.value.trim().toLowerCase();
     const filter = filterInput.value;
-    return getTransactions().filter((transaction) => {
+    return newestFirst(getTransactions().filter((transaction) => {
       const matchesSearch = [transaction.plateNumber, transaction.customerName, transaction.queueNumber]
         .some((value) => String(value || "").toLowerCase().includes(search));
       const matchesFilter = filter === "Semua" || transaction.serviceStatus === filter;
       return matchesSearch && matchesFilter;
-    });
+    }));
   }
 
   function renderQueuePage() {
     const allTransactions = getTransactions();
     const activeTransactions = allTransactions.filter((transaction) => transaction.serviceStatus !== "Selesai");
     const transactions = filteredTransactions();
-    const pageSize = TABLE_PAGE_SIZE;
+    const pageSize = tablePageSize();
     const totalPages = Math.max(1, Math.ceil(transactions.length / pageSize));
 
     // Pertahankan halaman yang valid saat hasil pencarian/filter atau jumlah data berubah.
@@ -996,6 +1012,7 @@ function setupQueuePage() {
       window.WashupPager.renderPager(queuePager, {
         page: currentPage,
         total: totalPages,
+        count: transactions.length,
         onChange: (target) => { currentPage = target; renderQueuePage(); },
       });
     }
@@ -1303,7 +1320,7 @@ function setupTransactionHistory() {
   };
   const filteredTransactions = () => {
     const query = search.value.trim().toLowerCase();
-    return getTransactions().filter((transaction) => {
+    return newestFirst(getTransactions().filter((transaction) => {
       const matchesSearch = [transaction.transactionNumber, transaction.queueNumber, transaction.customerName, transaction.plateNumber]
         .some((value) => String(value || "").toLowerCase().includes(query));
       const matchesService = serviceFilter.value === "Semua" || transaction.serviceStatus === serviceFilter.value;
@@ -1311,7 +1328,7 @@ function setupTransactionHistory() {
       const createdAt = new Date(transaction.createdAt);
       const matchesDate = !dateFilter.value || (!Number.isNaN(createdAt.getTime()) && formatDateKey(createdAt) === dateFilter.value.replaceAll("-", ""));
       return matchesSearch && matchesService && matchesPayment && matchesDate;
-    }).sort((first, second) => (new Date(second.createdAt).getTime() || 0) - (new Date(first.createdAt).getTime() || 0));
+    }));
   };
 
   const setReceiptVisibility = (type) => {
@@ -1370,7 +1387,7 @@ function setupTransactionHistory() {
   const render = () => {
     const allTransactions = getTransactions();
     const transactions = filteredTransactions();
-    const pageSize = TABLE_PAGE_SIZE;
+    const pageSize = tablePageSize();
     const totalPages = transactions.length ? Math.ceil(transactions.length / pageSize) : 0;
     currentPage = totalPages ? Math.min(Math.max(1, currentPage), totalPages) : 1;
     const startIndex = transactions.length ? (currentPage - 1) * pageSize : 0;
@@ -1384,6 +1401,7 @@ function setupTransactionHistory() {
     window.WashupPager.renderPager(pager, {
       page: currentPage,
       total: totalPages || 1,
+      count: transactions.length,
       onChange: (target) => { currentPage = target; render(); },
     });
 
@@ -1625,7 +1643,7 @@ function setupPaymentPage() {
 
   const renderPagination = (rows) => {
     if (!pager) return;
-    const pageSize = TABLE_PAGE_SIZE;
+    const pageSize = tablePageSize();
     const total = rows.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     currentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -1635,12 +1653,13 @@ function setupPaymentPage() {
     window.WashupPager.renderPager(pager, {
       page: currentPage,
       total: totalPages,
+      count: total,
       onChange: (target) => { currentPage = target; render(); },
     });
   };
 
   const render = () => {
-    const transactions = getTransactions();
+    const transactions = newestFirst(getTransactions());
     const unpaidTransactions = transactions.filter((transaction) => !isPaid(transaction));
     const readyTransactions = unpaidTransactions.filter(isReady);
     const notReadyTransactions = unpaidTransactions.filter((transaction) => !isReady(transaction));
@@ -1880,11 +1899,8 @@ function setupOwnerDashboard() {
     revenueWeek.textContent = formatCurrency(sumPaid(weekPaidTransactions));
     revenueMonth.textContent = formatCurrency(sumPaid(monthPaidTransactions));
 
-    const recentTransactions = [...transactions].sort((first, second) => {
-      const firstTime = validCreatedAt(first)?.getTime() || 0;
-      const secondTime = validCreatedAt(second)?.getTime() || 0;
-      return secondTime - firstTime;
-    }).slice(0, 5);
+    // Hanya 5 transaksi terbaru, tanpa pagination.
+    const recentTransactions = newestFirst(transactions).slice(0, 5);
     recentBody.replaceChildren();
     recentEmpty.hidden = recentTransactions.length > 0;
     recentCount.textContent = `${recentTransactions.length} data`;
@@ -1985,7 +2001,7 @@ function setupOwnerTransactionReport() {
     const allTransactions = getTransactions();
     const periodTransactions = allTransactions.filter(inPeriod);
     const query = search.value.trim().toLowerCase();
-    const transactions = periodTransactions.filter((transaction) => [transaction.transactionNumber, transaction.queueNumber, transaction.customerName, transaction.plateNumber].some((value) => String(value || "").toLowerCase().includes(query))).slice().sort((first, second) => (new Date(second.createdAt).getTime() || 0) - (new Date(first.createdAt).getTime() || 0));
+    const transactions = newestFirst(periodTransactions).filter((transaction) => [transaction.transactionNumber, transaction.queueNumber, transaction.customerName, transaction.plateNumber].some((value) => String(value || "").toLowerCase().includes(query)));
     const paidTransactions = periodTransactions.filter((transaction) => transaction.paymentStatus === "Lunas");
     const totalPaid = paidTransactions.reduce((total, transaction) => total + Number(transaction.price || 0), 0);
     const paymentSummary = (method) => {
@@ -2144,7 +2160,7 @@ function setupOwnerFinanceReport() {
     });
     const incomeRecords = [...incomeGroups.values()].sort((first, second) =>
       second.dateKey.localeCompare(first.dateKey) || first.service.localeCompare(second.service));
-    const expenses = readExpenses()
+    const expenses = newestAddedFirst(readExpenses())
       .filter((expense) => expense && typeof expense === "object" && !Array.isArray(expense))
       .map((expense) => {
         const date = toLocalDate(expense.date);
@@ -2654,11 +2670,8 @@ function setupAdminDashboard() {
       services = readMasterRecords(masterDefinitions.services);
     }
     const activeEmployeeCount = activeEmployees.length;
-    const recentTransactions = [...transactions].sort((first, second) => {
-      const firstTime = validDate(first.createdAt)?.getTime() || 0;
-      const secondTime = validDate(second.createdAt)?.getTime() || 0;
-      return secondTime - firstTime;
-    }).slice(0, 5);
+    // Hanya 5 transaksi terbaru, tanpa pagination.
+    const recentTransactions = newestFirst(transactions).slice(0, 5);
     const activeQueue = transactions.filter((transaction) => transaction.serviceStatus === "Menunggu" || transaction.serviceStatus === "Sedang Dicuci").length;
     const waitingForCashier = transactions.filter((transaction) => transaction.serviceStatus === "Selesai" && transaction.paymentStatus === "Belum Dibayar").length;
     const verifiedCheckIns = todayAttendance.filter((record) => record.checkInVerified === true && !["Izin", "Sakit"].includes(record.status)).length;
@@ -2968,7 +2981,7 @@ function setupAdminVerificationPage() {
     const filteredRecords = records
       .map((record, recordIndex) => ({ record, recordIndex }))
       .filter(({ record }) => String(record.employeeName || "").toLowerCase().includes(query))
-      .sort((first, second) => normalizedDate(second.record.date).localeCompare(normalizedDate(first.record.date)));
+      .sort((first, second) => normalizedDate(second.record.date).localeCompare(normalizedDate(first.record.date)) || second.recordIndex - first.recordIndex);
 
     sectionList.forEach((item) => item.body.replaceChildren());
     const rowCounts = { checkIn: 0, checkOut: 0, leave: 0 };
@@ -3190,7 +3203,8 @@ function setupPetugasDashboard() {
     if (doneCount) doneCount.textContent = completedToday.length;
     if (vehicleCount) vehicleCount.textContent = uniquePlatesToday.size;
 
-    const visibleTransactions = transactions.slice().sort((first, second) => {
+    // Yang belum selesai tetap di atas; di dalam tiap kelompok, transaksi terbaru tampil lebih dulu.
+    const visibleTransactions = newestFirst(transactions).sort((first, second) => {
       const firstDone = first.serviceStatus === "Selesai";
       const secondDone = second.serviceStatus === "Selesai";
       return Number(firstDone) - Number(secondDone);
@@ -3435,9 +3449,9 @@ function setupPetugasAttendance() {
         `${employeeName} · Data s.d. ${formatAttendanceDate(endDate, { day: "numeric", month: "long", year: "numeric" })}`;
 
       rows.sort((first, second) => second.date - first.date);
-      const pageCount = Math.max(1, Math.ceil(rows.length / TABLE_PAGE_SIZE));
+      const pageCount = Math.max(1, Math.ceil(rows.length / tablePageSize()));
       currentPage = Math.min(currentPage, pageCount);
-      const visibleRows = rows.slice((currentPage - 1) * TABLE_PAGE_SIZE, currentPage * TABLE_PAGE_SIZE);
+      const visibleRows = rows.slice((currentPage - 1) * tablePageSize(), currentPage * tablePageSize());
       body.replaceChildren();
       visibleRows.forEach(({ date, record, status: rowStatus }) => {
         const row = document.createElement("tr");
@@ -3468,6 +3482,7 @@ function setupPetugasAttendance() {
       window.WashupPager.renderPager(pagination, {
         page: currentPage,
         total: pageCount,
+        count: rows.length,
         onChange: (target) => { currentPage = target; renderRecap(); },
       });
     }
@@ -3922,7 +3937,7 @@ function setupMasterPage() {
   function render() {
     const query = searchInput.value.trim().toLowerCase();
     const searchColumns = definition.searchColumns || definition.columns;
-    const records = getRecords().filter((record) => searchColumns.some((column) => String(record[column] || "").toLowerCase().includes(query)));
+    const records = newestAddedFirst(getRecords()).filter((record) => searchColumns.some((column) => String(record[column] || "").toLowerCase().includes(query)));
     tableBody.replaceChildren();
     records.forEach((record) => {
       const row = document.createElement("tr");
@@ -4429,7 +4444,7 @@ setupMasterPage();
     const rows = getDataRows();
     ensureEmptyState();
 
-    const pageSize = TABLE_PAGE_SIZE;
+    const pageSize = tablePageSize();
     const totalRows = rows.length;
     const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
     currentPage = Math.min(Math.max(currentPage, 1), totalPages);
@@ -4443,6 +4458,7 @@ setupMasterPage();
     window.WashupPager.renderPager(pager, {
       page: currentPage,
       total: totalPages,
+      count: totalRows,
       onChange: (target) => { currentPage = target; renderPagination(); },
     });
   }
@@ -4595,10 +4611,8 @@ setupMasterPage();
   }
 
   function render() {
-    const allRecords = readExpenses().sort((a, b) =>
-      String(b.date).localeCompare(String(a.date)) ||
-      Number(b.createdAt || 0) - Number(a.createdAt || 0)
-    );
+    // Pengeluaran yang baru ditambahkan tampil di halaman pertama (urutan masuk, bukan tanggal nota).
+    const allRecords = newestAddedFirst(readExpenses());
 
     populateYearFilter(allRecords);
     const { year, month } = getSelectedPeriod();

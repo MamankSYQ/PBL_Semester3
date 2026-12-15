@@ -22,7 +22,7 @@ $u = require_role('Kasir');
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/kasir.css?v=20261211-print-clean" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
-    <link rel="stylesheet" href="../../css/compact.css?v=20261214-footer-mobile" />
+    <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
   <body class="kasir-transaction-page kasir-dashboard-page kasir-page" data-role="Kasir" data-page="new-transaction" data-title="Transaksi Kasir" data-footer="Transaksi Baru" data-logout-id="kasir-dashboard-logout">
     <div class="dashboard-shell">
@@ -204,8 +204,8 @@ $u = require_role('Kasir');
         <div data-component="footer"></div>
       </div>
     </div>
-<script src="../../js/components.js?v=20261210-footer-final"></script>
-    <script src="../../js/app.js"></script>
+<script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/app.js?v=20261216-recent-newest"></script>
 
   </body>
 </html>
