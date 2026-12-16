@@ -3,7 +3,21 @@
 .owner-payroll-heading { align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .owner-payroll-description { margin: 7px 0 0; color: var(--muted, #6d8794); font-size: 13px; }
 .owner-payroll-actions { display: flex; gap: 9px; flex-wrap: wrap; }
-.owner-payroll-actions button { min-height: 40px; }
+/* Tombol aksi header (Perbarui dan Validasi Semua):
+   Open Sans SemiBold dan ukuran lebih kecil. Font diwariskan eksplisit karena tombol tidak
+   otomatis memakai font halaman. */
+:root:root body.owner-employee-page .owner-payroll-actions :is(.secondary-dashboard-button, .primary-button) {
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-family: "Open Sans", Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.owner-validation-section { margin-top: 22px; }
 .payroll-summary-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -35,6 +49,8 @@
 .payroll-status.pending { color: #865b00; background: #fff3d5; }
 .payroll-status.paid { color: #176b39; background: #e1f5e7; }
 .payroll-status.cancelled { color: #9c2929; background: #fde5e5; }
+.payroll-status.muted { color: #5d7480; background: #eaf0f3; }
+.payroll-status-time { display: block; margin-top: 3px; color: #718b98; font-size: 11px; font-weight: 400; white-space: nowrap; }
 .payroll-payment-controls { display: flex; align-items: center; gap: 7px; min-width: 230px; }
 .payroll-payment-controls select {
   min-width: 105px;
@@ -66,4 +82,90 @@
   .payroll-summary-grid { grid-template-columns: 1fr; }
   .owner-payroll-actions { width: 100%; }
   .owner-payroll-actions button { flex: 1; }
+}
+
+/* ===== Filter periode (Bulanan / Harian) ===== */
+.payroll-period-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 16px 0 0;
+  padding: 9px 12px;
+  border: 1px solid #dcebf1;
+  border-radius: 11px;
+  background: #f7fbfd;
+  font-family: "Open Sans", Arial, sans-serif;
+}
+.payroll-period-title { color: #4f7385; font-size: 12px; font-weight: 600; }
+.payroll-period-modes {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid #cfdee5;
+  border-radius: 8px;
+  background: #fff;
+}
+.payroll-period-modes button {
+  min-height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #2c566a;
+  font: 600 12px/1.2 "Open Sans", Arial, sans-serif;
+  cursor: pointer;
+}
+.payroll-period-modes button.is-active { background: #17485d; color: #fff; }
+.payroll-period-modes button:focus-visible,
+.payroll-period-day :is(button, input):focus-visible { outline: 2px solid #087da4; outline-offset: 1px; }
+.payroll-period-day { display: inline-flex; align-items: center; gap: 6px; }
+.payroll-period-day[hidden] { display: none; }
+.payroll-period-day input[type="date"] {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #cfdee5;
+  border-radius: 7px;
+  background: #fff;
+  color: #17485d;
+  font: 600 12px/1.2 "Open Sans", Arial, sans-serif;
+}
+.payroll-period-step,
+.payroll-period-today {
+  min-height: 30px;
+  border: 1px solid #cfdee5;
+  border-radius: 7px;
+  background: #fff;
+  color: #17485d;
+  font: 600 12px/1.2 "Open Sans", Arial, sans-serif;
+  cursor: pointer;
+}
+.payroll-period-step { width: 30px; padding: 0; font-size: 16px; }
+.payroll-period-today { padding: 0 11px; }
+.payroll-period-step:hover,
+.payroll-period-today:hover { background: #eaf4f8; }
+.payroll-period-label { margin-left: auto; color: #668394; font-size: 12px; }
+
+/* ===== Validasi absensi Owner ===== */
+.owner-validation-table { min-width: 860px; }
+.owner-validation-table th { white-space: nowrap; }
+.owner-validation-table td { vertical-align: middle; }
+.owner-validation-table :is(th, td) { padding-left: 12px; padding-right: 12px; }
+.owner-validation-table td:first-child,
+.owner-validation-table .payroll-nowrap { white-space: nowrap; }
+.payroll-row-button {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #087da4;
+  color: #fff;
+  font: 600 12px/1.2 "Open Sans", Arial, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.payroll-row-button:hover { background: #066a8b; }
+.payroll-row-button:disabled { opacity: .55; cursor: wait; }
+.payroll-hint { color: #8aa0ab; font-size: 12px; white-space: nowrap; }
+@media (max-width: 700px) {
+  .payroll-period-label { width: 100%; margin-left: 0; }
 }

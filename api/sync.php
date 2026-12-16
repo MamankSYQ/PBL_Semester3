@@ -382,22 +382,23 @@ function sync_petugasattendance(PDO $db, array $u, array $ops): array {
         }
       }
 
-      // Jangan membatalkan verifikasi setelah snapshot penggajian dibuat.
-      // Koreksi setelah itu harus dilakukan melalui prosedur koreksi terpisah.
+      // Verifikasi Admin boleh dibatalkan hanya selama belum ada snapshot penggajian.
+      // Validasi Owner untuk penggajian dicatat melalui keberadaan baris penggajian_harian,
+      // sehingga tidak memerlukan kolom tambahan pada tabel absensi.
       if (in_array(null, array_values($c), true)) {
-        $paidCheck = $db->prepare("SELECT status_pembayaran FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE");
-        $paidCheck->execute([$id]);
-        if ($paidCheck->fetchColumn() !== false) {
+        $payrollCheck = $db->prepare(
+          "SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE"
+        );
+        $payrollCheck->execute([$id]);
+        if ($payrollCheck->fetchColumn()) {
           throw new UserError('Verifikasi tidak dapat dibatalkan karena catatan penggajian harian sudah dibuat.');
         }
       }
 
       upd($db, 'absensi', 'id_absensi', $id, $c);
 
-      // Penggajian dibuat otomatis hanya ketika absensi masuk dan keluar
-      // sudah lengkap serta keduanya diverifikasi Admin.
-      payroll_generate_from_attendance($db, $id);
-
+      // Admin hanya memverifikasi. Catatan penggajian dibuat setelah Owner
+      // menjalankan validasi melalui api/payroll.php.
       $out[] = res($op, hy_attendance($db, $id)[0]);
       continue;
     }
@@ -425,16 +426,13 @@ function sync_petugasattendance(PDO $db, array $u, array $ops): array {
 
     if ($op['op'] === 'update' && (int)$cur !== $u['id']) throw new UserError('Anda hanya boleh mengubah absensi sendiri.');
 
-    // Lindungi snapshot penggajian: absensi yang sudah memiliki catatan gaji
-    // tidak boleh diubah lagi oleh Kasir/Petugas melalui sinkronisasi biasa.
-    // Berlaku untuk update eksplisit maupun create yang menemukan absensi hari ini.
+    // Lindungi snapshot penggajian: setelah Owner memvalidasi absensi yang layak
+    // dan catatan penggajian dibuat, Kasir/Petugas tidak dapat mengubah absensi biasa.
+    // Baris penggajian_harian juga menjadi penanda validasi Owner tanpa kolom migrasi baru.
     if ($existing) {
-      $payrollCheck = $db->prepare("
-        SELECT 1
-        FROM penggajian_harian
-        WHERE id_absensi = ?
-        FOR UPDATE
-      ");
+      $payrollCheck = $db->prepare(
+        "SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE"
+      );
       $payrollCheck->execute([(int)$id]);
 
       if ($payrollCheck->fetchColumn()) {

@@ -45,7 +45,11 @@ if ($method === 'GET') {
     }
 
     try {
-        $report = payroll_get_report(db(), $from, $to);
+        $isValidationView = ($_GET['view'] ?? '') === 'validation';
+        $report = $isValidationView
+            ? payroll_validation_report(db(), $from, $to)
+            : payroll_get_report(db(), $from, $to);
+
         json_out([
             'ok' => true,
             'summary' => $report['summary'],
@@ -70,28 +74,6 @@ $db = db();
 try {
     $db->beginTransaction();
 
-    if ($action === 'generate_period') {
-        $from = $input['from'] ?? null;
-        $to = $input['to'] ?? null;
-
-        if (
-            !payroll_api_valid_date($from) ||
-            !payroll_api_valid_date($to) ||
-            !payroll_api_period_is_reasonable($from, $to)
-        ) {
-            throw new InvalidArgumentException('Periode proses penggajian tidak valid. Maksimal 32 tanggal kalender.');
-        }
-
-        $result = payroll_generate_period($db, $from, $to);
-        $db->commit();
-
-        json_out([
-            'ok' => true,
-            'result' => $result,
-            'message' => 'Pemeriksaan absensi terverifikasi selesai.',
-        ]);
-    }
-
     if ($action === 'mark_paid') {
         $payrollId = filter_var($input['id_penggajian'] ?? null, FILTER_VALIDATE_INT);
         if (!$payrollId || $payrollId < 1) {
@@ -106,6 +88,56 @@ try {
             'ok' => true,
             'data' => $result,
             'message' => 'Konfirmasi pembayaran berhasil dicatat.',
+        ]);
+    }
+
+    if ($action === 'validate_attendance') {
+        $attendanceId = filter_var($input['id_absensi'] ?? null, FILTER_VALIDATE_INT);
+        if (!$attendanceId || $attendanceId < 1) {
+            throw new InvalidArgumentException('ID absensi tidak valid.');
+        }
+
+        $result = payroll_validate_attendances($db, [$attendanceId]);
+        if ($result['not_found'] > 0) {
+            throw new InvalidArgumentException('Data absensi tidak ditemukan.');
+        }
+        if ($result['not_ready'] > 0) {
+            throw new InvalidArgumentException('Absensi belum lengkap diverifikasi Admin.');
+        }
+        if ($result['not_eligible'] > 0) {
+            throw new InvalidArgumentException('Absensi tidak menghasilkan gaji. Periksa status kehadiran dan nominal gaji harian karyawan.');
+        }
+
+        $db->commit();
+        json_out([
+            'ok' => true,
+            'result' => $result,
+            'message' => $result['already_validated'] > 0
+                ? 'Absensi sudah memiliki catatan penggajian.'
+                : 'Validasi Owner berhasil dan catatan gaji harian dibuat.',
+        ]);
+    }
+
+    if ($action === 'validate_period') {
+        $from = $input['from'] ?? null;
+        $to = $input['to'] ?? null;
+
+        if (
+            !payroll_api_valid_date($from) ||
+            !payroll_api_valid_date($to) ||
+            !payroll_api_period_is_reasonable($from, $to)
+        ) {
+            throw new InvalidArgumentException('Periode validasi tidak valid. Maksimal 32 tanggal kalender.');
+        }
+
+        $ids = payroll_pending_validation_ids($db, $from, $to);
+        $result = payroll_validate_attendances($db, $ids);
+        $db->commit();
+
+        json_out([
+            'ok' => true,
+            'result' => $result,
+            'message' => 'Validasi Owner selesai.',
         ]);
     }
 

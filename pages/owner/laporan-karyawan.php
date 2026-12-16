@@ -21,7 +21,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/style.css" />
     <link rel="stylesheet" href="../../css/base.css" />
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
-    <link rel="stylesheet" href="../../css/payroll.css?v=20261214-daily-payroll-v1" />
+    <link rel="stylesheet" href="../../css/payroll.css?v=20261217-owner-no-migration-v2" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
   </head>
@@ -132,7 +132,61 @@ $u = require_role('Owner');
               <h3>Belum ada rincian kehadiran.</h3>
               <p>Bukti jam masuk dan keluar akan tampil setelah absensi dicatat.</p>
             </div>
-            <p class="owner-payroll-note">Estimasi gaji harian dihitung berdasarkan absensi masuk. Izin, Sakit, dan tanpa absensi masuk tidak memperoleh gaji pada hari tersebut. Insentif lembur mengikuti rumus aplikasi: 1,5% × upah per jam × durasi lembur, dengan upah per jam = gaji harian ÷ durasi shift terjadwal. Catatan pada bagian Penggajian Harian dibuat setelah absensi masuk dan keluar lengkap serta keduanya diverifikasi Admin.</p>
+            <p class="owner-payroll-note">Estimasi gaji harian dihitung berdasarkan absensi masuk. Izin, Sakit, dan tanpa absensi masuk tidak memperoleh gaji pada hari tersebut. Insentif lembur mengikuti rumus aplikasi: 1,5% × upah per jam × durasi lembur, dengan upah per jam = gaji harian ÷ durasi shift terjadwal. Catatan pada bagian Penggajian Harian dibuat setelah absensi masuk dan keluar lengkap, keduanya diverifikasi Admin, dan absensi divalidasi Owner.</p>
+          </section>
+
+          <section class="dashboard-section owner-employee-section owner-validation-section" id="owner-validation-section" aria-labelledby="owner-validation-title">
+            <div class="section-heading owner-payroll-heading">
+              <div>
+                <p class="eyebrow">VALIDASI OWNER</p>
+                <h2 id="owner-validation-title">Validasi Absensi</h2>
+                <p class="owner-payroll-description">Owner memvalidasi absensi Hadir/Terlambat yang sudah lengkap dan diverifikasi Admin sebelum catatan gaji dibuat.</p>
+              </div>
+              <div class="owner-payroll-actions">
+                <button type="button" class="secondary-dashboard-button" id="validation-refresh">Perbarui</button>
+                <button type="button" class="primary-button dashboard-action" id="validation-validate-all">Validasi Semua</button>
+              </div>
+            </div>
+            <div class="payroll-period-filter" role="group" aria-label="Filter periode">
+              <span class="payroll-period-title">Periode</span>
+              <div class="payroll-period-modes">
+                <button type="button" class="is-active" data-period-mode="month" aria-pressed="true">Bulanan</button>
+                <button type="button" data-period-mode="day" aria-pressed="false">Harian</button>
+              </div>
+              <div class="payroll-period-day" data-period-day hidden>
+                <button type="button" class="payroll-period-step" data-period-step="-1" aria-label="Hari sebelumnya">&lsaquo;</button>
+                <input type="date" data-period-date aria-label="Pilih tanggal" />
+                <button type="button" class="payroll-period-step" data-period-step="1" aria-label="Hari berikutnya">&rsaquo;</button>
+                <button type="button" class="payroll-period-today" data-period-today>Hari ini</button>
+              </div>
+              <span class="payroll-period-label" data-period-label aria-live="polite"></span>
+            </div>
+
+            <div class="payroll-summary-grid" id="validation-summary" aria-live="polite">
+              <div class="payroll-summary-card"><span>Total Absensi</span><strong>Memuat...</strong></div>
+            </div>
+
+            <div class="queue-table-wrap owner-payroll-table-wrap" tabindex="0">
+              <table class="queue-full-table owner-validation-table">
+                <caption class="sr-only">Validasi absensi karyawan oleh Owner</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">TANGGAL</th>
+                    <th scope="col">KARYAWAN</th>
+                    <th scope="col">JAM MASUK - KELUAR</th>
+                    <th scope="col">STATUS ABSENSI</th>
+                    <th scope="col">VERIFIKASI ADMIN</th>
+                    <th scope="col">VALIDASI OWNER</th>
+                    <th scope="col">AKSI</th>
+                  </tr>
+                </thead>
+                <tbody id="validation-rows">
+                  <tr><td colspan="7" class="payroll-empty-cell">Memuat data absensi...</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="owner-payroll-footnote">Validasi penggajian hanya tersedia untuk absensi Hadir/Terlambat yang lengkap, telah diverifikasi Admin, dan memiliki gaji harian lebih dari Rp0. Izin, Sakit, atau gaji yang belum diatur tidak menghasilkan catatan gaji.</p>
+            <p class="payroll-message" id="validation-message" role="status" aria-live="polite"></p>
           </section>
 
           <section class="dashboard-section owner-employee-section owner-payroll-section" id="owner-payroll-section" aria-labelledby="owner-payroll-title">
@@ -140,12 +194,25 @@ $u = require_role('Owner');
               <div>
                 <p class="eyebrow">PENCATATAN PEMBAYARAN</p>
                 <h2 id="owner-payroll-title">Penggajian Harian</h2>
-                <p class="owner-payroll-description">Rekap gaji yang sudah dihitung dari absensi lengkap dan terverifikasi.</p>
+                <p class="owner-payroll-description">Rekap gaji dari absensi lengkap yang diverifikasi Admin dan diproses melalui validasi Owner.</p>
               </div>
               <div class="owner-payroll-actions">
                 <button type="button" class="secondary-dashboard-button" id="payroll-refresh">Perbarui</button>
-                <button type="button" class="primary-button dashboard-action" id="payroll-generate-period">Proses Absensi Terverifikasi</button>
               </div>
+            </div>
+            <div class="payroll-period-filter" role="group" aria-label="Filter periode">
+              <span class="payroll-period-title">Periode</span>
+              <div class="payroll-period-modes">
+                <button type="button" class="is-active" data-period-mode="month" aria-pressed="true">Bulanan</button>
+                <button type="button" data-period-mode="day" aria-pressed="false">Harian</button>
+              </div>
+              <div class="payroll-period-day" data-period-day hidden>
+                <button type="button" class="payroll-period-step" data-period-step="-1" aria-label="Hari sebelumnya">&lsaquo;</button>
+                <input type="date" data-period-date aria-label="Pilih tanggal" />
+                <button type="button" class="payroll-period-step" data-period-step="1" aria-label="Hari berikutnya">&rsaquo;</button>
+                <button type="button" class="payroll-period-today" data-period-today>Hari ini</button>
+              </div>
+              <span class="payroll-period-label" data-period-label aria-live="polite"></span>
             </div>
 
             <div class="payroll-summary-grid" id="payroll-summary" aria-live="polite">
@@ -172,7 +239,7 @@ $u = require_role('Owner');
                 </tbody>
               </table>
             </div>
-            <p class="owner-payroll-footnote">Tombol konfirmasi hanya mencatat pembayaran yang benar-benar sudah dilakukan. WASHUP tidak mengirim transfer bank secara otomatis. Proses absensi terverifikasi untuk periode lama menggunakan tarif gaji harian yang tersimpan saat proses dijalankan.</p>
+            <p class="owner-payroll-footnote">Catatan gaji dibuat saat Owner memvalidasi absensi yang memenuhi syarat. Tombol konfirmasi hanya mencatat pembayaran yang benar-benar sudah dilakukan; WASHUP tidak mengirim transfer bank secara otomatis.</p>
             <p class="payroll-message" id="payroll-message" role="status" aria-live="polite"></p>
           </section>
         </main>
@@ -181,6 +248,6 @@ $u = require_role('Owner');
     </div>
     <script src="../../js/components.js?v=20261216-recent-newest"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
-    <script src="../../js/payroll.js?v=20261214-daily-payroll-v1"></script>
+    <script src="../../js/payroll.js?v=20261217-owner-no-migration-v2"></script>
   </body>
 </html>

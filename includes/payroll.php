@@ -26,7 +26,7 @@ function payroll_time_to_minutes(?string $value): ?int
 }
 
 /**
- * Calculate overtime using the rule already displayed by WASHUP:
+ * Calculate overtime using the rule already used by WASHUP:
  * 1.5% x hourly wage x overtime duration (hours).
  * Hourly wage = daily wage / scheduled shift duration (hours).
  */
@@ -55,7 +55,7 @@ function payroll_calculate_overtime(
         return 0;
     }
 
-    // Shift yang berakhir setelah tengah malam.
+    // Handle shifts that end after midnight.
     $overnight = $end <= $start;
     $scheduledEnd = $overnight ? $end + 1440 : $end;
     $shiftDuration = $scheduledEnd - $start;
@@ -78,8 +78,28 @@ function payroll_calculate_overtime(
 }
 
 /**
- * Create one immutable daily payroll snapshot from a completed, verified attendance.
- * Call this inside an existing PDO transaction.
+ * Admin verification readiness. Izin/Sakit only require the Admin's check-in verification;
+ * regular workdays require complete in/out times and both Admin verifications.
+ */
+function payroll_admin_ready_sql(string $a = 'a'): string
+{
+    return "({$a}.verifikasi_masuk IS NOT NULL AND ("
+        . "{$a}.status_absensi IN ('Izin', 'Sakit') OR ("
+        . "{$a}.jam_masuk IS NOT NULL AND {$a}.jam_keluar IS NOT NULL AND {$a}.verifikasi_keluar IS NOT NULL"
+        . ")))";
+}
+
+/** Only a verified Hadir/Terlambat record with a configured daily wage can produce payroll. */
+function payroll_eligible_sql(string $a = 'a', string $k = 'k'): string
+{
+    return "({$a}.status_absensi IN ('Hadir', 'Terlambat') AND {$k}.gaji_harian > 0)";
+}
+
+/**
+ * Create one daily payroll snapshot.
+ * This function is called by the Owner-only validation endpoint, inside its PDO transaction.
+ * The existence of the payroll row is the persistent marker that this eligible attendance
+ * has passed Owner validation. No additional absensi columns or migration are required.
  */
 function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
 {
@@ -120,18 +140,16 @@ function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
         return ['created' => false, 'message' => 'Role ini tidak termasuk penerima gaji harian.'];
     }
 
-    // Samakan kelayakan hari kerja dengan laporan karyawan yang sudah ada.
     if (!in_array($row['status_absensi'], ['Hadir', 'Terlambat'], true) || empty($row['jam_masuk'])) {
         return ['created' => false, 'message' => 'Absensi tidak memenuhi ketentuan hari kerja bergaji.'];
     }
 
-    // Catatan gaji baru dibuat setelah satu shift selesai dan kedua absensi diverifikasi.
     if (
         empty($row['jam_keluar']) ||
         empty($row['verifikasi_masuk']) ||
         empty($row['verifikasi_keluar'])
     ) {
-        return ['created' => false, 'message' => 'Menunggu absensi keluar dan verifikasi Admin.'];
+        return ['created' => false, 'message' => 'Absensi belum lengkap diverifikasi Admin.'];
     }
 
     $dailyWage = (int)$row['gaji_harian'];
@@ -148,7 +166,7 @@ function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
         (string)$row['status_absensi']
     );
 
-    // Belum ada aturan potongan yang dikonfirmasi mitra; jangan mengarang potongan.
+    // Potongan tetap nol sampai mitra menetapkan kebijakan potongan.
     $deduction = 0;
     $total = $dailyWage + $overtime - $deduction;
 
@@ -164,7 +182,7 @@ function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
         )
         VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT DO NOTHING
-        RETURNING id_penggajian, total_gaji, status_pembayaran
+        RETURNING id_penggajian, total_gaji, status_pembayaran, created_at
         SQL);
     $insert->execute([
         $attendanceId,
@@ -183,12 +201,13 @@ function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
             'id_penggajian' => (int)$saved['id_penggajian'],
             'total_gaji' => (int)$saved['total_gaji'],
             'status_pembayaran' => $saved['status_pembayaran'],
+            'created_at' => $saved['created_at'],
         ];
     }
 
-    // Idempotent: if attendance has already been processed, return the existing row.
+    // Idempotent: return an existing record instead of inserting it twice.
     $existing = $db->prepare(<<<'SQL'
-        SELECT id_penggajian, total_gaji, status_pembayaran
+        SELECT id_penggajian, total_gaji, status_pembayaran, created_at
         FROM penggajian_harian
         WHERE id_absensi = ?
         SQL);
@@ -206,50 +225,8 @@ function payroll_generate_from_attendance(PDO $db, int $attendanceId): array
         'id_penggajian' => (int)$saved['id_penggajian'],
         'total_gaji' => (int)$saved['total_gaji'],
         'status_pembayaran' => $saved['status_pembayaran'],
+        'created_at' => $saved['created_at'],
         'message' => 'Penggajian untuk absensi ini sudah pernah dicatat.',
-    ];
-}
-
-/** Backfill eligible attendance rows in a selected period. Existing payroll is never duplicated. */
-function payroll_generate_period(PDO $db, string $from, string $to): array
-{
-    $stmt = $db->prepare(<<<'SQL'
-        SELECT a.id_absensi
-        FROM absensi a
-        JOIN karyawan k ON k.id_karyawan = a.id_karyawan
-        WHERE a.deleted_at IS NULL
-          AND k.deleted_at IS NULL
-          AND k.role IN ('Kasir', 'Petugas')
-          AND k.gaji_harian > 0
-          AND a.tanggal_absensi BETWEEN ? AND ?
-          AND a.status_absensi IN ('Hadir', 'Terlambat')
-          AND a.jam_masuk IS NOT NULL
-          AND a.jam_keluar IS NOT NULL
-          AND a.verifikasi_masuk IS NOT NULL
-          AND a.verifikasi_keluar IS NOT NULL
-        ORDER BY a.tanggal_absensi, a.id_absensi
-        SQL);
-    $stmt->execute([$from, $to]);
-
-    $created = 0;
-    $alreadyExists = 0;
-    $skipped = 0;
-
-    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
-        $result = payroll_generate_from_attendance($db, (int)$id);
-        if (!empty($result['created'])) {
-            $created++;
-        } elseif (!empty($result['id_penggajian'])) {
-            $alreadyExists++;
-        } else {
-            $skipped++;
-        }
-    }
-
-    return [
-        'created' => $created,
-        'already_exists' => $alreadyExists,
-        'skipped' => $skipped,
     ];
 }
 
@@ -324,4 +301,171 @@ function payroll_mark_paid(PDO $db, int $payrollId, int $ownerId, string $method
     }
 
     return $row;
+}
+
+/**
+ * List employee attendance for the selected period.
+ * An existing payroll row is used as the persistent marker of completed Owner validation.
+ * No new columns or tables are needed for this workflow.
+ */
+function payroll_validation_report(PDO $db, string $from, string $to): array
+{
+    $ready = payroll_admin_ready_sql('a');
+    $eligible = payroll_eligible_sql('a', 'k');
+
+    $stmt = $db->prepare(
+        "SELECT
+            a.id_absensi,
+            a.tanggal_absensi,
+            a.jam_masuk,
+            a.jam_keluar,
+            a.status_absensi,
+            a.keterangan,
+            a.verifikasi_masuk,
+            a.verifikasi_keluar,
+            k.nama_karyawan,
+            k.role,
+            k.gaji_harian,
+            s.nama_shift,
+            CASE WHEN {$ready} THEN 1 ELSE 0 END AS admin_verified,
+            CASE WHEN {$eligible} THEN 1 ELSE 0 END AS eligible_for_payroll,
+            CASE WHEN ({$ready} AND {$eligible}) THEN 1 ELSE 0 END AS siap_validasi,
+            CASE WHEN p.id_penggajian IS NOT NULL THEN 1 ELSE 0 END AS ada_penggajian,
+            p.created_at AS penggajian_dibuat_at
+        FROM absensi a
+        JOIN karyawan k ON k.id_karyawan = a.id_karyawan
+        LEFT JOIN shift s ON s.id_shift = a.id_shift
+        LEFT JOIN penggajian_harian p ON p.id_absensi = a.id_absensi
+        WHERE a.deleted_at IS NULL
+          AND k.deleted_at IS NULL
+          AND k.role IN ('Kasir', 'Petugas')
+          AND a.tanggal_absensi BETWEEN ? AND ?
+        ORDER BY a.tanggal_absensi DESC, k.nama_karyawan ASC, a.id_absensi ASC"
+    );
+    $stmt->execute([$from, $to]);
+    $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $summary = ['total' => 0, 'menunggu_admin' => 0, 'menunggu_validasi' => 0, 'terproses' => 0];
+    foreach ($items as &$item) {
+        $item['admin_verified'] = (int)$item['admin_verified'] === 1;
+        $item['eligible_for_payroll'] = (int)$item['eligible_for_payroll'] === 1;
+        $item['siap_validasi'] = (int)$item['siap_validasi'] === 1;
+        $item['ada_penggajian'] = (int)$item['ada_penggajian'] === 1;
+
+        $summary['total']++;
+        if ($item['ada_penggajian']) {
+            $summary['terproses']++;
+        } elseif ($item['eligible_for_payroll'] && $item['siap_validasi']) {
+            $summary['menunggu_validasi']++;
+        } elseif ($item['eligible_for_payroll']) {
+            $summary['menunggu_admin']++;
+        }
+
+        if (!$item['eligible_for_payroll']) {
+            $item['alasan_tidak_digaji'] = (int)$item['gaji_harian'] <= 0
+                && in_array($item['status_absensi'], ['Hadir', 'Terlambat'], true)
+                ? 'Gaji harian belum diatur'
+                : 'Tidak menghasilkan gaji harian';
+        } else {
+            $item['alasan_tidak_digaji'] = null;
+        }
+    }
+    unset($item);
+
+    return ['summary' => $summary, 'items' => $items];
+}
+
+/** Eligible attendance IDs that have completed Admin verification and no payroll row yet. */
+function payroll_pending_validation_ids(PDO $db, string $from, string $to): array
+{
+    $ready = payroll_admin_ready_sql('a');
+    $eligible = payroll_eligible_sql('a', 'k');
+
+    $stmt = $db->prepare(
+        "SELECT a.id_absensi
+         FROM absensi a
+         JOIN karyawan k ON k.id_karyawan = a.id_karyawan
+         WHERE a.deleted_at IS NULL
+           AND k.deleted_at IS NULL
+           AND k.role IN ('Kasir', 'Petugas')
+           AND a.tanggal_absensi BETWEEN ? AND ?
+           AND {$ready}
+           AND {$eligible}
+           AND NOT EXISTS (
+               SELECT 1 FROM penggajian_harian p WHERE p.id_absensi = a.id_absensi
+           )
+         ORDER BY a.tanggal_absensi, a.id_absensi"
+    );
+    $stmt->execute([$from, $to]);
+
+    return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/**
+ * Owner validates Admin-verified, payroll-eligible attendance.
+ * The payroll row itself records that this attendance has passed the Owner validation step.
+ * Call only from the Owner-protected API and inside a PDO transaction.
+ */
+function payroll_validate_attendances(PDO $db, array $ids): array
+{
+    $ready = payroll_admin_ready_sql('a');
+    $eligible = payroll_eligible_sql('a', 'k');
+    $select = $db->prepare(
+        "SELECT
+            a.id_absensi,
+            CASE WHEN {$ready} THEN 1 ELSE 0 END AS admin_verified,
+            CASE WHEN {$eligible} THEN 1 ELSE 0 END AS eligible_for_payroll,
+            p.id_penggajian
+         FROM absensi a
+         JOIN karyawan k ON k.id_karyawan = a.id_karyawan
+         LEFT JOIN penggajian_harian p ON p.id_absensi = a.id_absensi
+         WHERE a.id_absensi = ?
+           AND a.deleted_at IS NULL
+           AND k.deleted_at IS NULL
+           AND k.role IN ('Kasir', 'Petugas')
+         FOR UPDATE OF a"
+    );
+
+    $result = [
+        'validated' => 0,
+        'already_validated' => 0,
+        'not_ready' => 0,
+        'not_eligible' => 0,
+        'not_found' => 0,
+        'payroll_created' => 0,
+    ];
+
+    foreach (array_values(array_unique(array_map('intval', $ids))) as $id) {
+        $select->execute([$id]);
+        $row = $select->fetch(PDO::FETCH_ASSOC);
+
+        if (!$row) {
+            $result['not_found']++;
+            continue;
+        }
+        if ($row['id_penggajian'] !== null) {
+            $result['already_validated']++;
+            continue;
+        }
+        if ((int)$row['admin_verified'] !== 1) {
+            $result['not_ready']++;
+            continue;
+        }
+        if ((int)$row['eligible_for_payroll'] !== 1) {
+            $result['not_eligible']++;
+            continue;
+        }
+
+        $payroll = payroll_generate_from_attendance($db, $id);
+        if (!empty($payroll['created'])) {
+            $result['validated']++;
+            $result['payroll_created']++;
+        } elseif (!empty($payroll['id_penggajian'])) {
+            $result['already_validated']++;
+        } else {
+            $result['not_eligible']++;
+        }
+    }
+
+    return $result;
 }
