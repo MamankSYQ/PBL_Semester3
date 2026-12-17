@@ -128,6 +128,75 @@ function find_shift_id(PDO $db, ?string $name): ?int {
   return ($v = $st->fetchColumn()) === false ? null : (int)$v;
 }
 
+/** WASHUP only uses two fixed eight-hour shifts. */
+function washup_standard_shift_config(?string $name): ?array {
+  $name = strtolower(trim((string)$name));
+  if ($name === 'shift pagi') return ['name' => 'Shift Pagi', 'start' => '08:00', 'end' => '16:00', 'start_minute' => 480, 'end_minute' => 960];
+  if ($name === 'shift malam') return ['name' => 'Shift Malam', 'start' => '16:00', 'end' => '00:00', 'start_minute' => 960, 'end_minute' => 1440];
+  return null;
+}
+
+function washup_db_clock(PDO $db): array {
+  $row = $db->query("SELECT CURRENT_DATE::text AS tanggal, TO_CHAR(LOCALTIME(0), 'HH24:MI:SS') AS waktu")->fetch(PDO::FETCH_ASSOC);
+  if (!$row || empty($row['tanggal']) || empty($row['waktu'])) throw new RuntimeException('Waktu server database tidak dapat dibaca.');
+  return $row;
+}
+
+function washup_time_minutes(?string $value): ?int {
+  return payroll_time_to_minutes($value);
+}
+
+/** Get the employee's published shift for a work date, not a shift guessed by the browser. */
+function washup_published_shift(PDO $db, int $employeeId, string $workDate): array {
+  $st = $db->prepare(<<<'SQL'
+    SELECT s.id_shift, s.nama_shift, s.jam_mulai::text AS jam_mulai,
+           s.jam_selesai::text AS jam_selesai, s.status_shift
+    FROM jadwal_shift_terbit j
+    JOIN shift s ON s.id_shift = j.id_shift
+    WHERE j.id_karyawan = ?
+      AND j.tanggal = ?::date
+      AND j.deleted_at IS NULL
+      AND j.id_shift IS NOT NULL
+      AND s.deleted_at IS NULL
+    LIMIT 1
+  SQL);
+  $st->execute([$employeeId, $workDate]);
+  $shift = $st->fetch(PDO::FETCH_ASSOC);
+  if (!$shift) throw new UserError('Jadwal shift untuk tanggal ini belum dipublikasikan atau karyawan sedang libur.');
+
+  $rule = washup_standard_shift_config($shift['nama_shift']);
+  if (!$rule || $shift['status_shift'] !== 'Aktif') throw new UserError('Shift karyawan tidak valid atau sedang nonaktif.');
+  if (washup_time_minutes($shift['jam_mulai']) !== $rule['start_minute'] || washup_time_minutes($shift['jam_selesai']) !== ($rule['end_minute'] % 1440)) {
+    throw new UserError('Jam shift di database tidak sesuai. Shift Pagi 08.00-16.00 dan Shift Malam 16.00-24.00.');
+  }
+  return $shift + ['rule' => $rule];
+}
+
+function washup_checkin_category(array $shift, string $serverTime): string {
+  $minutes = washup_time_minutes($serverTime);
+  $rule = $shift['rule'] ?? washup_standard_shift_config($shift['nama_shift'] ?? null);
+  if (!$rule || $minutes === null || $minutes < $rule['start_minute'] || $minutes >= $rule['end_minute']) {
+    throw new UserError('Absensi masuk hanya dapat dilakukan sesuai jadwal: Shift Pagi 08.00-16.00 atau Shift Malam 16.00-24.00.');
+  }
+  return $minutes === $rule['start_minute'] ? 'Hadir' : 'Terlambat';
+}
+
+function washup_checkout_is_allowed(array $shift, string $workDate, string $today, string $serverTime): bool {
+  $rule = $shift['rule'] ?? washup_standard_shift_config($shift['nama_shift'] ?? null);
+  $minutes = washup_time_minutes($serverTime);
+  if (!$rule || $minutes === null) return false;
+
+  $work = DateTimeImmutable::createFromFormat('!Y-m-d', $workDate);
+  $current = DateTimeImmutable::createFromFormat('!Y-m-d', $today);
+  if (!$work || !$current) return false;
+
+  if ($rule['name'] === 'Shift Pagi') {
+    return $current->format('Y-m-d') === $work->format('Y-m-d') && $minutes >= 16 * 60;
+  }
+
+  return $current->format('Y-m-d') === $work->modify('+1 day')->format('Y-m-d') && $minutes < 16 * 60;
+}
+
 // ---------- Akun pengguna (Admin) ----------
 function sync_users(PDO $db, array $u, array $ops): array {
   $out = []; $roles = ['Admin', 'Kasir', 'Petugas', 'Owner'];
@@ -216,14 +285,38 @@ function sync_services(PDO $db, array $u, array $ops): array {
   return $out;
 }
 function sync_shifts(PDO $db, array $u, array $ops): array {
-  $out = []; $map = ['name' => 'nama_shift', 'start' => 'jam_mulai', 'end' => 'jam_selesai', 'status' => 'status_shift'];
+  $out = [];
+  $map = ['name' => 'nama_shift', 'start' => 'jam_mulai', 'end' => 'jam_selesai', 'status' => 'status_shift'];
   foreach ($ops as $op) {
-    if ($op['op'] === 'delete') { soft($db, 'shift', 'id_shift', real_id($op['id'])); $out[] = ['id' => $op['id']]; continue; }
+    if ($op['op'] === 'delete') {
+      $id = real_id($op['id']);
+      $used = $db->prepare('SELECT 1 FROM jadwal_shift_terbit WHERE id_shift = ? AND deleted_at IS NULL LIMIT 1');
+      $used->execute([$id]);
+      if ($used->fetchColumn()) throw new UserError('Shift tidak dapat dihapus karena masih digunakan pada jadwal yang sudah dipublikasikan.');
+      soft($db, 'shift', 'id_shift', $id);
+      $out[] = ['id' => $op['id']];
+      continue;
+    }
+
     $c = pick($op, $map);
-    if (isset($c['nama_shift'])) $c['nama_shift'] = need_text($c['nama_shift'], 'Nama shift');
-    if (isset($c['jam_mulai'])) hhmm_ok($c['jam_mulai'], 'Jam mulai');
-    if (isset($c['jam_selesai'])) hhmm_ok($c['jam_selesai'], 'Jam selesai');
+    $currentRow = null;
+    if ($op['op'] === 'update') {
+      $current = $db->prepare('SELECT nama_shift, status_shift FROM shift WHERE id_shift = ? AND deleted_at IS NULL');
+      $current->execute([real_id($op['id'])]);
+      $currentRow = $current->fetch(PDO::FETCH_ASSOC) ?: null;
+      if (!$currentRow) throw new UserError('Shift tidak ditemukan.');
+      if (!isset($c['nama_shift'])) $c['nama_shift'] = (string)$currentRow['nama_shift'];
+    }
+    $rule = washup_standard_shift_config($c['nama_shift'] ?? null);
+    if (!$rule) throw new UserError('WASHUP hanya menggunakan Shift Pagi dan Shift Malam.');
+
+    // Jadwal shift dibuat tetap sesuai aturan operasional mitra.
+    $c['nama_shift'] = $rule['name'];
+    $c['jam_mulai'] = $rule['start'];
+    $c['jam_selesai'] = $rule['end'];
     if (isset($c['status_shift'])) $c['status_shift'] = $c['status_shift'] === 'Nonaktif' ? 'Nonaktif' : 'Aktif';
+    else $c['status_shift'] = $currentRow['status_shift'] ?? 'Aktif';
+
     if ($op['op'] === 'create') {
       if (count($c) < 4) throw new UserError('Data shift belum lengkap.');
       $newId = ins_id($db,
@@ -231,7 +324,11 @@ function sync_shifts(PDO $db, array $u, array $ops): array {
         [$c['nama_shift'], $c['jam_mulai'], $c['jam_selesai'], $c['status_shift']],
         'id_shift');
       $out[] = res($op, hy_shifts($db, $newId)[0]);
-    } else { $id = real_id($op['id']); upd($db, 'shift', 'id_shift', $id, $c); $out[] = res($op, hy_shifts($db, $id)[0]); }
+    } else {
+      $id = real_id($op['id']);
+      upd($db, 'shift', 'id_shift', $id, $c);
+      $out[] = res($op, hy_shifts($db, $id)[0]);
+    }
   }
   return $out;
 }
@@ -372,88 +469,179 @@ function sync_expenses(PDO $db, array $u, array $ops): array {
 function sync_petugasattendance(PDO $db, array $u, array $ops): array {
   $out = [];
   foreach ($ops as $op) {
-    $r = $op['record'] ?? []; $ch = $op['changed'] ?? array_keys($r);
+    $r = $op['record'] ?? [];
+    $ch = $op['changed'] ?? array_keys($r);
     if ($op['op'] === 'delete') throw new UserError('Data absensi tidak bisa dihapus dari aplikasi.');
-    if ($u['role'] === 'Admin') {   // Admin hanya boleh memverifikasi
-      $id = real_id($op['id']); $c = [];
-      foreach (['In' => 'masuk', 'Out' => 'keluar'] as $k => $col) {
-        if (in_array("check{$k}Verified", $ch, true)) {
-          $c["verifikasi_$col"] = !empty($r["check{$k}Verified"]) ? date('Y-m-d H:i:s') : null;
+
+    // ADMIN: hanya mengelola verifikasi; status kehadiran tetap ditentukan sistem.
+    if ($u['role'] === 'Admin') {
+      $id = real_id($op['id']);
+      $current = $db->prepare('SELECT jam_masuk, jam_keluar FROM absensi WHERE id_absensi = ? AND deleted_at IS NULL FOR UPDATE');
+      $current->execute([$id]);
+      $attendance = $current->fetch(PDO::FETCH_ASSOC);
+      if (!$attendance) throw new UserError('Data absensi tidak ditemukan.');
+
+      $c = [];
+      foreach (['In' => 'masuk', 'Out' => 'keluar'] as $key => $column) {
+        $field = "check{$key}Verified";
+        if (!in_array($field, $ch, true)) continue;
+        $requested = !empty($r[$field]);
+        if ($requested && empty($attendance["jam_{$column}"])) {
+          throw new UserError($key === 'In' ? 'Karyawan belum melakukan absensi masuk.' : 'Karyawan belum melakukan absensi keluar.');
         }
+        $c["verifikasi_{$column}"] = $requested ? date('Y-m-d H:i:s') : null;
       }
 
-      // Verifikasi Admin boleh dibatalkan hanya selama belum ada snapshot penggajian.
-      // Validasi Owner untuk penggajian dicatat melalui keberadaan baris penggajian_harian,
-      // sehingga tidak memerlukan kolom tambahan pada tabel absensi.
       if (in_array(null, array_values($c), true)) {
-        $payrollCheck = $db->prepare(
-          "SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE"
-        );
+        $payrollCheck = $db->prepare('SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE');
         $payrollCheck->execute([$id]);
         if ($payrollCheck->fetchColumn()) {
-          throw new UserError('Verifikasi tidak dapat dibatalkan karena catatan penggajian harian sudah dibuat.');
+          throw new UserError('Verifikasi tidak dapat dibatalkan karena catatan penggajian sudah dibuat.');
         }
       }
 
       upd($db, 'absensi', 'id_absensi', $id, $c);
-
-      // Admin hanya memverifikasi. Catatan penggajian dibuat setelah Owner
-      // menjalankan validasi melalui api/payroll.php.
       $out[] = res($op, hy_attendance($db, $id)[0]);
       continue;
     }
-    $c = [];
-    foreach (['checkIn' => 'jam_masuk', 'checkOut' => 'jam_keluar'] as $f => $col) if (in_array($f, $ch, true) && !empty($r[$f])) $c[$col] = hhmm_ok($r[$f], 'Jam absensi');
-    foreach (['checkInPhoto' => 'foto_masuk', 'checkOutPhoto' => 'foto_keluar'] as $f => $col)
-      if (in_array($f, $ch, true) && str_starts_with((string)($r[$f] ?? ''), 'data:')) $c[$col] = save_upload($r[$f], 'absensi');
-    if (in_array('status', $ch, true) && isset($r['status'])) $c['status_absensi'] = need_text($r['status'], 'Status');
-    if (in_array('reason', $ch, true) && array_key_exists('reason', $r)) {
-      $reason = trim((string)$r['reason']);
-      $c['keterangan'] = $reason !== '' ? $reason : null;
-    }
-    if (in_array('shift', $ch, true)) $c['id_shift'] = find_shift_id($db, $r['shift'] ?? null);
-    $id = 0; $existing = null;
+
+    // KASIR/PETUGAS: hanya boleh mengirim absensi untuk akun sendiri.
+    $id = 0;
+    $existing = null;
     if ($op['op'] === 'update') {
       $id = real_id($op['id']);
-      $s = $db->prepare('SELECT id_karyawan, status_absensi, keterangan FROM absensi WHERE id_absensi = ? AND deleted_at IS NULL FOR UPDATE');
-      $s->execute([$id]); $existing = $s->fetch() ?: null;
-      $cur = $existing['id_karyawan'] ?? null;
+      $lookup = $db->prepare(<<<'SQL'
+        SELECT id_absensi, id_karyawan, id_shift, tanggal_absensi::text AS tanggal_absensi,
+               jam_masuk::text AS jam_masuk, jam_keluar::text AS jam_keluar,
+               status_absensi, keterangan
+        FROM absensi
+        WHERE id_absensi = ? AND deleted_at IS NULL
+        FOR UPDATE
+        SQL);
+      $lookup->execute([$id]);
+      $existing = $lookup->fetch(PDO::FETCH_ASSOC) ?: null;
+      if (!$existing) throw new UserError('Data absensi tidak ditemukan.');
+      if ((int)$existing['id_karyawan'] !== (int)$u['id']) throw new UserError('Anda hanya boleh mengubah absensi sendiri.');
     } else {
-      $s = $db->prepare('SELECT id_absensi, id_karyawan, status_absensi, keterangan FROM absensi WHERE id_karyawan = ? AND tanggal_absensi = CURRENT_DATE AND deleted_at IS NULL FOR UPDATE');
-      $s->execute([$u['id']]); $existing = $s->fetch() ?: null;
-      $id = (int)($existing['id_absensi'] ?? 0); $cur = $existing['id_karyawan'] ?? null;
+      // Absensi baru selalu untuk tanggal server hari ini, bukan tanggal dari browser.
+      $clock = washup_db_clock($db);
+      $lookup = $db->prepare(<<<'SQL'
+        SELECT id_absensi, id_karyawan, id_shift, tanggal_absensi::text AS tanggal_absensi,
+               jam_masuk::text AS jam_masuk, jam_keluar::text AS jam_keluar,
+               status_absensi, keterangan
+        FROM absensi
+        WHERE id_karyawan = ? AND tanggal_absensi = ?::date AND deleted_at IS NULL
+        FOR UPDATE
+        SQL);
+      $lookup->execute([$u['id'], $clock['tanggal']]);
+      $existing = $lookup->fetch(PDO::FETCH_ASSOC) ?: null;
+      if ($existing) throw new UserError('Absensi untuk hari ini sudah tercatat. Muat ulang halaman untuk melanjutkan.');
     }
 
-    if ($op['op'] === 'update' && (int)$cur !== $u['id']) throw new UserError('Anda hanya boleh mengubah absensi sendiri.');
-
-    // Lindungi snapshot penggajian: setelah Owner memvalidasi absensi yang layak
-    // dan catatan penggajian dibuat, Kasir/Petugas tidak dapat mengubah absensi biasa.
-    // Baris penggajian_harian juga menjadi penanda validasi Owner tanpa kolom migrasi baru.
+    // Setelah ada snapshot penggajian, absensi tidak boleh diubah dari akun karyawan.
     if ($existing) {
-      $payrollCheck = $db->prepare(
-        "SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE"
-      );
+      $payrollCheck = $db->prepare('SELECT 1 FROM penggajian_harian WHERE id_absensi = ? FOR UPDATE');
       $payrollCheck->execute([(int)$id]);
-
       if ($payrollCheck->fetchColumn()) {
-        throw new UserError(
-          'Absensi tidak dapat diubah karena catatan penggajian sudah dibuat. Hubungi Admin.'
-        );
+        throw new UserError('Absensi tidak dapat diubah karena catatan penggajian sudah dibuat. Hubungi Admin.');
       }
     }
 
-    $nextStatus = $c['status_absensi'] ?? ($existing['status_absensi'] ?? 'Hadir');
-    $nextReason = array_key_exists('keterangan', $c) ? $c['keterangan'] : ($existing['keterangan'] ?? null);
-    if (in_array($nextStatus, ['Izin', 'Sakit'], true) && trim((string)$nextReason) === '') {
-      throw new UserError('Keterangan wajib diisi untuk pengajuan Izin/Sakit.');
+    $requestedStatus = in_array('status', $ch, true) ? (string)($r['status'] ?? '') : '';
+    $reason = array_key_exists('reason', $r) ? trim((string)$r['reason']) : trim((string)($existing['keterangan'] ?? ''));
+
+    // Izin/Sakit tidak menghasilkan gaji harian dan tidak memuat jam masuk/keluar.
+    if (in_array($requestedStatus, ['Izin', 'Sakit'], true)) {
+      if ($reason === '') throw new UserError('Keterangan wajib diisi untuk pengajuan Izin/Sakit.');
+      if ($existing && (!empty($existing['jam_masuk']) || !empty($existing['jam_keluar']))) {
+        throw new UserError('Izin/Sakit tidak dapat dicatat setelah karyawan melakukan absensi masuk.');
+      }
+      if ($existing) {
+        upd($db, 'absensi', 'id_absensi', (int)$id, [
+          'id_shift' => null,
+          'status_absensi' => $requestedStatus,
+          'keterangan' => $reason,
+        ]);
+      } else {
+        $id = ins_id($db,
+          'INSERT INTO absensi (id_karyawan, id_shift, tanggal_absensi, status_absensi, keterangan) VALUES (?,NULL,CURRENT_DATE,?,?)',
+          [$u['id'], $requestedStatus, $reason],
+          'id_absensi');
+      }
+      $out[] = res($op, hy_attendance($db, (int)$id)[0]);
+      continue;
     }
-    if ($id) upd($db, 'absensi', 'id_absensi', (int)$id, $c);
-    else {   // absensi hanya untuk hari ini; tanggal tidak diambil dari browser
-      $id = ins_id($db,
-        'INSERT INTO absensi (id_karyawan, tanggal_absensi, id_shift, jam_masuk, jam_keluar, foto_masuk, foto_keluar, status_absensi, keterangan) VALUES (?,CURRENT_DATE,?,?,?,?,?,?,?)',
-        [$u['id'], $c['id_shift'] ?? null, $c['jam_masuk'] ?? null, $c['jam_keluar'] ?? null, $c['foto_masuk'] ?? null, $c['foto_keluar'] ?? null, $c['status_absensi'] ?? 'Hadir', $c['keterangan'] ?? null],
-        'id_absensi');
+
+    $wantsCheckIn = in_array('checkIn', $ch, true) && !empty($r['checkIn']);
+    $wantsCheckOut = in_array('checkOut', $ch, true) && !empty($r['checkOut']);
+
+    if ($wantsCheckIn) {
+      if ($existing && (!empty($existing['jam_masuk']) || in_array($existing['status_absensi'], ['Izin', 'Sakit'], true))) {
+        throw new UserError('Absensi masuk sudah tercatat atau hari ini sudah memiliki keterangan izin/sakit.');
+      }
+
+      $clock = washup_db_clock($db);
+      $shift = washup_published_shift($db, (int)$u['id'], $clock['tanggal']);
+      $category = washup_checkin_category($shift, $clock['waktu']);
+      $photoData = (string)($r['checkInPhoto'] ?? '');
+      if (!str_starts_with($photoData, 'data:image/')) throw new UserError('Bukti foto absensi masuk wajib diunggah.');
+      $photoPath = save_upload($photoData, 'absensi');
+
+      $values = [
+        'id_shift' => (int)$shift['id_shift'],
+        'jam_masuk' => $clock['waktu'],
+        'foto_masuk' => $photoPath,
+        'status_absensi' => $category,
+        'keterangan' => null,
+      ];
+      if ($existing) {
+        upd($db, 'absensi', 'id_absensi', (int)$id, $values);
+      } else {
+        $id = ins_id($db,
+          'INSERT INTO absensi (id_karyawan, id_shift, tanggal_absensi, jam_masuk, foto_masuk, status_absensi, keterangan) VALUES (?,?,?::date,?,?,?,NULL)',
+          [$u['id'], (int)$shift['id_shift'], $clock['tanggal'], $clock['waktu'], $photoPath, $category],
+          'id_absensi');
+      }
+    } elseif ($wantsCheckOut) {
+      if (!$existing || empty($existing['jam_masuk'])) throw new UserError('Absensi masuk belum tercatat.');
+      if (!empty($existing['jam_keluar'])) throw new UserError('Absensi keluar sudah tercatat.');
+      if (empty($existing['id_shift'])) throw new UserError('Data shift pada absensi tidak ditemukan.');
+
+      $shiftQuery = $db->prepare('SELECT id_shift, nama_shift, jam_mulai::text AS jam_mulai, jam_selesai::text AS jam_selesai, status_shift FROM shift WHERE id_shift = ? AND deleted_at IS NULL');
+      $shiftQuery->execute([(int)$existing['id_shift']]);
+      $shift = $shiftQuery->fetch(PDO::FETCH_ASSOC);
+      if (!$shift) throw new UserError('Shift yang digunakan pada absensi sudah tidak tersedia.');
+      $rule = washup_standard_shift_config($shift['nama_shift']);
+      if (!$rule || $shift['status_shift'] !== 'Aktif'
+          || washup_time_minutes($shift['jam_mulai']) !== $rule['start_minute']
+          || washup_time_minutes($shift['jam_selesai']) !== ($rule['end_minute'] % 1440)) {
+        throw new UserError('Konfigurasi shift tidak sesuai aturan WASHUP. Hubungi Admin.');
+      }
+
+      $clock = washup_db_clock($db);
+      if (!washup_checkout_is_allowed($shift, (string)$existing['tanggal_absensi'], $clock['tanggal'], $clock['waktu'])) {
+        $message = $rule['name'] === 'Shift Pagi'
+          ? 'Absensi keluar Shift Pagi hanya dapat dilakukan mulai pukul 16.00 pada tanggal kerja yang sama.'
+          : 'Absensi keluar Shift Malam hanya dapat dilakukan pukul 00.00-15.59 pada hari berikutnya.';
+        throw new UserError($message);
+      }
+
+      $category = payroll_attendance_category($shift['nama_shift'], $existing['jam_masuk']);
+      if ($category === null) throw new UserError('Jam masuk tidak sesuai dengan jadwal shift. Hubungi Admin untuk koreksi.');
+      $photoData = (string)($r['checkOutPhoto'] ?? '');
+      if (!str_starts_with($photoData, 'data:image/')) throw new UserError('Bukti foto absensi keluar wajib diunggah.');
+      $photoPath = save_upload($photoData, 'absensi');
+
+      // Status database tetap Hadir/Terlambat; label "Selesai" hanya status tampilan setelah jam_keluar terisi.
+      upd($db, 'absensi', 'id_absensi', (int)$id, [
+        'jam_keluar' => $clock['waktu'],
+        'foto_keluar' => $photoPath,
+        'status_absensi' => $category,
+      ]);
+    } else {
+      throw new UserError('Perubahan absensi tidak dikenali. Silakan muat ulang halaman.');
     }
+
     $out[] = res($op, hy_attendance($db, (int)$id)[0]);
   }
   return $out;
@@ -479,7 +667,16 @@ function upsert_schedule(PDO $db, string $table, array $ops): array {
   }
   return [];
 }
-function find_shift_by_id(PDO $db, int $id): bool { $s = $db->prepare('SELECT 1 FROM shift WHERE id_shift = ? AND deleted_at IS NULL'); $s->execute([$id]); return (bool)$s->fetchColumn(); }
+function find_shift_by_id(PDO $db, int $id): bool {
+  $s = $db->prepare("SELECT nama_shift, jam_mulai::text AS jam_mulai, jam_selesai::text AS jam_selesai, status_shift FROM shift WHERE id_shift = ? AND deleted_at IS NULL");
+  $s->execute([$id]);
+  $row = $s->fetch(PDO::FETCH_ASSOC);
+  if (!$row || $row['status_shift'] !== 'Aktif') return false;
+  $rule = washup_standard_shift_config($row['nama_shift']);
+  return $rule !== null
+    && washup_time_minutes($row['jam_mulai']) === $rule['start_minute']
+    && washup_time_minutes($row['jam_selesai']) === ($rule['end_minute'] % 1440);
+}
 function sync_shiftschedule(PDO $db, array $u, array $ops): array { return upsert_schedule($db, 'jadwal_shift', $ops); }
 function sync_shiftschedulepublished(PDO $db, array $u, array $ops): array { return upsert_schedule($db, 'jadwal_shift_terbit', $ops); }
 function sync_shiftschedulepublishedat(PDO $db, array $u, array $ops): array {

@@ -385,7 +385,7 @@
         <td>${escapeHTML(formatDate(item.tanggal_absensi))}</td>
         <td>${escapeHTML(item.nama_karyawan)}<small class="payroll-status-time">${escapeHTML([item.role, item.nama_shift].filter(Boolean).join(' · '))}</small></td>
         <td class="payroll-nowrap">${item.jam_masuk || item.jam_keluar ? `${escapeHTML(formatTime(item.jam_masuk))} - ${escapeHTML(formatTime(item.jam_keluar))}` : '—'}</td>
-        <td>${escapeHTML(item.status_absensi)}</td>
+        <td>${escapeHTML(item.status_kehadiran || item.status_absensi)}</td>
         <td>${adminMarkup(item)}</td>
         <td>${ownerMarkup(item)}</td>
         <td>${actionMarkup(item)}</td>

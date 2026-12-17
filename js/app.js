@@ -410,7 +410,7 @@ function normalizeAttendanceDate(value) {
   return digits.length >= 8 ? digits.slice(0, 8) : "";
 }
 
-function getAttendance(employeeId = "petugas") {
+function getAttendance(employeeId = "petugas", includeCompletedPreviousNight = false) {
   const records = getAttendanceRecords();
   const today = normalizeAttendanceDate(getTodayKey());
   const exactMatch = records.find((attendance) =>
@@ -429,7 +429,19 @@ function getAttendance(employeeId = "petugas") {
     }
   }
 
-  return null;
+  // Shift Malam bekerja sampai pukul 24.00. Setelah berganti tanggal,
+  // halaman Absensi Keluar tetap harus menemukan catatan shift malam kemarin.
+  const previousDate = new Date();
+  previousDate.setDate(previousDate.getDate() - 1);
+  const previousKey = normalizeAttendanceDate(formatDateKey(previousDate));
+  const pendingNightShift = records.find((attendance) =>
+    attendance && attendance.employeeId === employeeId &&
+    normalizeAttendanceDate(attendance.date) === previousKey &&
+    String(attendance.shift || '').trim().toLowerCase() === 'shift malam' &&
+    Boolean(attendance.checkIn) && (includeCompletedPreviousNight || !attendance.checkOut) &&
+    !['Izin', 'Sakit'].includes(attendance.status)
+  );
+  return pendingNightShift || null;
 }
 
 async function saveAttendance(attendance) {
@@ -2243,34 +2255,41 @@ function setupOwnerEmployeeReport() {
     const minutes = Number(match[2]);
     return hours <= 23 && minutes <= 59 ? hours * 60 + minutes : null;
   };
-  const isLate = (record) => {
-    const shift = shiftByName.get(normalizeName(record.shift));
-    if (!shift) return false;
-    const checkInMinutes = toMinutes(record.checkIn);
-    const shiftStartMinutes = toMinutes(shift.start);
-    return checkInMinutes !== null && shiftStartMinutes !== null && checkInMinutes > shiftStartMinutes;
+  const standardShift = (record) => {
+    const name = normalizeName(record?.shift);
+    if (name === "shift pagi") return { start: 8 * 60, end: 16 * 60 };
+    if (name === "shift malam") return { start: 16 * 60, end: 24 * 60 };
+    return null;
   };
-  const shiftDurationMinutes = (shift) => {
-    const start = toMinutes(shift?.start);
-    const end = toMinutes(shift?.end);
-    if (start === null || end === null) return null;
-    const adjustedEnd = end <= start ? end + 1440 : end;
-    const duration = adjustedEnd - start;
-    return duration > 0 ? duration : null;
+  const validShiftCheckIn = (record) => {
+    const rule = standardShift(record);
+    const checkInMinutes = toMinutes(record?.checkIn);
+    return Boolean(rule && checkInMinutes !== null && checkInMinutes >= rule.start && checkInMinutes < rule.end);
+  };
+  const isLate = (record) => {
+    const rule = standardShift(record);
+    const checkInMinutes = toMinutes(record?.checkIn);
+    return Boolean(rule && checkInMinutes !== null && checkInMinutes >= rule.start && checkInMinutes < rule.end && checkInMinutes > rule.start);
   };
   const overtimeIncentive = (record, dailyWage) => {
-    if (!record.checkIn || !record.checkOut || dailyWage <= 0 || ["Izin", "Sakit"].includes(record.status)) return 0;
-    const shift = shiftByName.get(normalizeName(record.shift));
-    const start = toMinutes(shift?.start);
-    const end = toMinutes(shift?.end);
-    const duration = shiftDurationMinutes(shift);
-    let checkout = toMinutes(record.checkOut);
-    if (start === null || end === null || duration === null || checkout === null) return 0;
-    if (end <= start && checkout < start) checkout += 1440;
-    const scheduledEnd = end <= start ? end + 1440 : end;
-    const overtimeMinutes = Math.max(0, checkout - scheduledEnd);
-    if (!overtimeMinutes) return 0;
-    const hourlyWage = dailyWage / (duration / 60);
+    if (!record.checkIn || !record.checkOut || dailyWage <= 0 || !validShiftCheckIn(record) || ["Izin", "Sakit"].includes(record.status)) return 0;
+    const rule = standardShift(record);
+    const checkout = toMinutes(record.checkOut);
+    if (!rule || checkout === null) return 0;
+
+    let overtimeMinutes = 0;
+    if (rule.start === 8 * 60) {
+      // Shift Pagi berakhir 16.00 pada tanggal kerja yang sama.
+      if (checkout < 16 * 60) return 0;
+      overtimeMinutes = checkout - (16 * 60);
+    } else {
+      // Shift Malam berakhir 24.00; checkout sebelum 16.00 dianggap hari berikutnya.
+      if (checkout >= 16 * 60) return 0;
+      overtimeMinutes = checkout;
+    }
+
+    if (overtimeMinutes <= 0) return 0;
+    const hourlyWage = dailyWage / 8;
     return Math.round(hourlyWage * 0.015 * (overtimeMinutes / 60));
   };
   const formatDay = (value) => {
@@ -2326,7 +2345,7 @@ function setupOwnerEmployeeReport() {
     const monthlyLateEmployees = new Set();
     monthlyAttendance.forEach((record) => {
       const key = attendanceEmployeeKey(record);
-      if (!key || !record.checkIn || ["Izin", "Sakit"].includes(record.status)) return;
+      if (!key || !record.checkIn || !validShiftCheckIn(record) || ["Izin", "Sakit"].includes(record.status)) return;
       monthlyPresentEmployees.add(key);
       if (isLate(record)) monthlyLateEmployees.add(key);
     });
@@ -2354,7 +2373,7 @@ function setupOwnerEmployeeReport() {
         summary.leaveDates[record.status].add(dayKey);
         return;
       }
-      if (!record.checkIn) return;
+      if (!record.checkIn || !validShiftCheckIn(record)) return;
       summary.presentDates.add(dayKey);
       if (isLate(record)) summary.lateDates.add(dayKey);
       const employee = employeeByKey.get(key);
@@ -2392,7 +2411,12 @@ function setupOwnerEmployeeReport() {
     detailTableWrap.hidden = employeeAttendance.length === 0;
     employeeAttendance.forEach((record) => {
       const row = document.createElement("tr");
-      [formatDay(record.date), record.employeeName || record.employeeId, record.shift || "—", record.checkIn || "—", record.checkOut || "—", record.status || (record.checkIn ? "Hadir" : "Tanpa Keterangan"), record.reason || "—"]
+      const detailStatus = ["Izin", "Sakit"].includes(record.status)
+        ? record.status
+        : !record.checkIn ? "Tanpa Keterangan"
+          : !validShiftCheckIn(record) ? "Di luar jadwal shift"
+            : isLate(record) ? "Terlambat" : "Hadir";
+      [formatDay(record.date), record.employeeName || record.employeeId, record.shift || "—", record.checkIn || "—", record.checkOut || "—", detailStatus, record.reason || "—"]
         .forEach((value) => appendCell(row, value));
       detailBody.append(row);
     });
@@ -3300,42 +3324,61 @@ function setupPetugasAttendance() {
     return hours <= 23 && minutes <= 59 ? hours * 60 + minutes : null;
   };
   const shifts = ensureMasterDefaults("shifts", masterDefinitions.shifts);
-  const getActiveShifts = () => shifts.filter((shift) => shift.status === "Aktif");
   const getShifts = () => shifts;
+  const shiftRule = (name) => {
+    const normalized = String(name || "").trim().toLowerCase();
+    if (normalized === "shift pagi") return { name: "Shift Pagi", start: 8 * 60, end: 16 * 60, label: "08.00-16.00" };
+    if (normalized === "shift malam") return { name: "Shift Malam", start: 16 * 60, end: 24 * 60, label: "16.00-24.00" };
+    return null;
+  };
   const findShiftForTime = (date = new Date()) => {
-    const activeShifts = getActiveShifts();
     const scheduledDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     try {
       const publishedSchedule = JSON.parse(localStorage.getItem("washupShiftSchedulePublished") || "{}");
       const assignedShiftId = publishedSchedule?.[scheduledDate]?.[employeeId];
-      if (assignedShiftId && assignedShiftId !== "libur") {
-        const assignedShift = getShifts().find((item) => String(item.id) === String(assignedShiftId));
-        if (assignedShift) return assignedShift;
-      }
+      if (!assignedShiftId || assignedShiftId === "libur") return null;
+      const assignedShift = getShifts().find((item) => String(item.id) === String(assignedShiftId) && item.status === "Aktif");
+      if (!assignedShift) return null;
+      const rule = shiftRule(assignedShift.name);
+      const start = timeToMinutes(assignedShift.start);
+      const end = timeToMinutes(assignedShift.end);
+      if (!rule || start !== rule.start || (end !== (rule.end % 1440))) return null;
+      return assignedShift;
     } catch {
-      // Bila jadwal belum tersedia, gunakan shift yang sedang berjalan.
+      return null;
     }
-    const now = date.getHours() * 60 + date.getMinutes();
-    const runningShift = activeShifts.find((shift) => {
-      const start = timeToMinutes(shift.start);
-      const end = timeToMinutes(shift.end);
-      if (start === null || end === null) return false;
-      if (end === 0) return now >= start;
-      return end < start ? now >= start || now < end : now >= start && now < end;
-    });
-    return runningShift || activeShifts[0] || null;
+  };
+  const isValidShiftCheckIn = (record) => {
+    const rule = shiftRule(record?.shift);
+    const checkInMinutes = timeToMinutes(record?.checkIn);
+    return Boolean(rule && checkInMinutes !== null && checkInMinutes >= rule.start && checkInMinutes < rule.end);
   };
   const isLateAttendance = (record) => {
-    if (record?.status === "Terlambat") return true;
+    const rule = shiftRule(record?.shift);
     const checkInMinutes = timeToMinutes(record?.checkIn);
-    if (checkInMinutes === null) return false;
-    const shift = getShifts().find((item) => item.name === record.shift);
-    const shiftStart = timeToMinutes(shift?.start);
-    const shiftEnd = timeToMinutes(shift?.end);
-    if (shiftStart === null) return false;
-    let adjustedCheckIn = checkInMinutes;
-    if (shiftEnd !== null && shiftEnd > 0 && shiftEnd < shiftStart && adjustedCheckIn < shiftEnd) adjustedCheckIn += 1440;
-    return adjustedCheckIn > shiftStart;
+    return Boolean(rule && checkInMinutes !== null && checkInMinutes >= rule.start && checkInMinutes < rule.end && checkInMinutes > rule.start);
+  };
+  const canCheckInNow = (shift, date = new Date()) => {
+    const rule = shiftRule(shift?.name);
+    const now = date.getHours() * 60 + date.getMinutes();
+    return Boolean(rule && now >= rule.start && now < rule.end);
+  };
+  const canCheckOutNow = (attendance, date = new Date()) => {
+    const rule = shiftRule(attendance?.shift);
+    const recordKey = normalizeAttendanceDate(attendance?.date);
+    if (!rule || recordKey.length !== 8) return false;
+    const nowKey = normalizeAttendanceDate(formatDateKey(date));
+    const minutes = date.getHours() * 60 + date.getMinutes();
+    if (rule.name === "Shift Pagi") return nowKey === recordKey && minutes >= 16 * 60;
+    const workDate = new Date(Number(recordKey.slice(0, 4)), Number(recordKey.slice(4, 6)) - 1, Number(recordKey.slice(6, 8)));
+    workDate.setDate(workDate.getDate() + 1);
+    return normalizeAttendanceDate(formatDateKey(workDate)) === nowKey && minutes < 16 * 60;
+  };
+  const attendanceDateLabel = (value) => {
+    const key = normalizeAttendanceDate(value);
+    if (key.length !== 8) return getTodayLabel();
+    const date = new Date(Number(key.slice(0, 4)), Number(key.slice(4, 6)) - 1, Number(key.slice(6, 8)));
+    return date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   };
 
   if (document.body.dataset.page === "recap") {
@@ -3425,7 +3468,7 @@ function setupPetugasAttendance() {
         }
       }
 
-      const attendedRecords = monthRecords.filter((record) => Boolean(record.checkIn));
+      const attendedRecords = monthRecords.filter((record) => Boolean(record.checkIn) && validShiftCheckIn(record));
       const lateCount = attendedRecords.filter(isLateAttendance).length;
       const izinCount = rows.filter((row) => row.status === "Izin").length;
       const sakitCount = rows.filter((row) => row.status === "Sakit").length;
@@ -3583,8 +3626,8 @@ function setupPetugasAttendance() {
   let selectedPhotoName = "";
   let confirmedPhoto = null;
   const render = () => {
-    const attendance = getAttendance(employeeId);
-    date.textContent = getTodayLabel();
+    const attendance = getAttendance(employeeId, isCheckOutPage);
+    date.textContent = attendance?.date ? attendanceDateLabel(attendance.date) : getTodayLabel();
     name.textContent = employeeName;
     const isLeaveDay = ["Izin", "Sakit"].includes(attendance?.status);
     shift.textContent = isLeaveDay ? "—" : attendance?.shift || findShiftForTime()?.name || "—";
@@ -3596,7 +3639,13 @@ function setupPetugasAttendance() {
       : hasCheckedIn ? isLateAttendance(attendance) ? "Terlambat" : "Hadir"
         : "Belum Absen";
     action.textContent = isCheckOutPage ? "Absen Keluar" : "Absen Masuk";
-    action.disabled = isLeaveDay || (isCheckOutPage ? !hasCheckedIn || hasCheckedOut : hasCheckedIn);
+    const nowForAction = new Date();
+    const assignedShiftNow = findShiftForTime(nowForAction);
+    const checkInWindowOpen = canCheckInNow(assignedShiftNow, nowForAction);
+    const checkOutWindowOpen = hasCheckedIn && canCheckOutNow(attendance, nowForAction);
+    action.disabled = isLeaveDay || (isCheckOutPage
+      ? !hasCheckedIn || hasCheckedOut || !checkOutWindowOpen
+      : hasCheckedIn || !checkInWindowOpen);
     if (leaveTrigger) leaveTrigger.disabled = isLeaveDay || hasCheckedIn || hasCheckedOut;
     photoConfirmedIndicator.hidden = !confirmedPhoto;
     photoPreview.classList.toggle("photo-preview-confirmed", Boolean(confirmedPhoto));
@@ -3612,6 +3661,17 @@ function setupPetugasAttendance() {
       notice.textContent = `Hari ini tercatat ${attendance.status.toLowerCase()}.${reasonText} Absensi tidak dapat dilanjutkan.`;
     } else if (stateNotice) {
       notice.textContent = stateNotice;
+    } else if (isCheckOutPage && hasCheckedIn && !hasCheckedOut && !checkOutWindowOpen) {
+      notice.textContent = attendance.shift === "Shift Pagi"
+        ? "Absensi keluar Shift Pagi tersedia mulai pukul 16.00 pada tanggal kerja yang sama."
+        : "Absensi keluar Shift Malam tersedia pukul 00.00-15.59 pada hari berikutnya.";
+    } else if (!isCheckOutPage && !hasCheckedIn && !assignedShiftNow) {
+      notice.textContent = "Jadwal shift untuk hari ini belum dipublikasikan atau Anda sedang libur. Hubungi Admin.";
+    } else if (!isCheckOutPage && !hasCheckedIn && !checkInWindowOpen) {
+      const rule = shiftRule(assignedShiftNow?.name);
+      notice.textContent = rule
+        ? `Absensi masuk ${rule.name} hanya tersedia pukul ${rule.label}.`
+        : "Absensi masuk hanya dapat dilakukan sesuai shift yang dipublikasikan.";
     }
     checkInPhotoCard.hidden = !attendance?.checkInPhoto;
     checkOutPhotoCard.hidden = !attendance?.checkOutPhoto;
@@ -3677,8 +3737,8 @@ function setupPetugasAttendance() {
   action.addEventListener("click", async () => {
     if (action.disabled) return;
     const activeShift = findShiftForTime();
-    const attendance = getAttendance(employeeId) || {
-      employeeId, employeeName, date: getTodayKey(), shift: activeShift?.name || "Shift Pagi",
+    const attendance = getAttendance(employeeId, isCheckOutPage) || {
+      employeeId, employeeName, date: getTodayKey(), shift: activeShift?.name || "",
       checkIn: null, checkInPhoto: null, checkOut: null, checkOutPhoto: null, status: "Belum Absen",
     };
     if (!attendance.employeeId) attendance.employeeId = employeeId;
@@ -3706,18 +3766,36 @@ function setupPetugasAttendance() {
     const nowDate = new Date();
     const now = `${String(nowDate.getHours()).padStart(2, "0")}:${String(nowDate.getMinutes()).padStart(2, "0")}`;
     if (!isCheckOutPage && !attendance.checkIn) {
-      attendance.shift = activeShift?.name || attendance.shift;
+      const assignedShift = findShiftForTime(nowDate);
+      if (!assignedShift) {
+        notice.textContent = "Jadwal shift untuk hari ini belum dipublikasikan atau Anda sedang libur. Hubungi Admin.";
+        return;
+      }
+      if (!canCheckInNow(assignedShift, nowDate)) {
+        const rule = shiftRule(assignedShift.name);
+        notice.textContent = `Absensi masuk ${rule?.name || "shift"} hanya dapat dilakukan pukul ${rule?.label || "sesuai jadwal"}.`;
+        return;
+      }
+      attendance.date = getTodayKey();
+      attendance.shift = assignedShift.name;
       attendance.checkIn = now;
       attendance.checkInPhoto = confirmedPhoto;
       attendance.status = isLateAttendance({ ...attendance, checkIn: now, shift: attendance.shift }) ? "Terlambat" : "Hadir";
     } else if (isCheckOutPage && attendance.checkIn && !attendance.checkOut) {
+      if (!canCheckOutNow(attendance, nowDate)) {
+        notice.textContent = attendance.shift === "Shift Pagi"
+          ? "Absensi keluar Shift Pagi hanya dapat dilakukan mulai pukul 16.00 pada tanggal kerja yang sama."
+          : "Absensi keluar Shift Malam hanya dapat dilakukan pukul 00.00-15.59 pada hari berikutnya.";
+        return;
+      }
       if (confirmedPhoto === attendance.checkInPhoto) {
         notice.textContent = "Gunakan foto baru untuk Absen Keluar.";
         return;
       }
       attendance.checkOut = now;
       attendance.checkOutPhoto = confirmedPhoto;
-      attendance.status = "Selesai";
+      // Status penyimpanan tetap Hadir/Terlambat; tampilan akan menjadi Selesai ketika jam keluar ada.
+      attendance.status = isLateAttendance(attendance) ? "Terlambat" : "Hadir";
     }
     action.disabled = true;
     const saved = await saveAttendance(attendance);
