@@ -23,7 +23,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
-    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v1" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-document-v4" />
   </head>
   <body class="owner-page owner-finance-page" data-role="Owner" data-page="finance" data-title="Laporan Keuangan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -37,9 +37,6 @@ $u = require_role('Owner');
                 <p class="eyebrow">RINGKASAN KEUANGAN</p>
                 <h2 id="owner-finance-title">Laporan Keuangan</h2>
               </div>
-              <button type="button" class="owner-pdf-button" data-owner-pdf="finance" aria-label="Unduh laporan sebagai PDF">
-                <span aria-hidden="true">↓</span> Unduh PDF
-              </button>
             </div>
           </section>
           <section class="owner-stats-toolbar owner-period-toolbar" aria-label="Filter periode laporan keuangan">
@@ -147,12 +144,24 @@ $u = require_role('Owner');
               <p>Rincian Pengeluaran akan tampil di sini.</p>
             </div>
           </section>
+          <section class="dashboard-section owner-pdf-card-section" aria-label="Unduh laporan keuangan">
+            <div class="owner-pdf-card">
+              <div class="owner-pdf-card-copy">
+                <p class="eyebrow">EKSPOR LAPORAN</p>
+                <h2>Unduh Laporan Keuangan</h2>
+                <p>Simpan ringkasan pemasukan, pengeluaran, dan saldo bersih sesuai periode yang dipilih dalam format PDF.</p>
+              </div>
+              <button type="button" class="owner-pdf-button" data-owner-pdf="finance" aria-label="Unduh laporan keuangan sebagai PDF">
+                <span aria-hidden="true">↓</span> Unduh PDF
+              </button>
+            </div>
+          </section>
         </main>
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/components.js?v=20261224-owner-report-layout-v3"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
-    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v1"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-document-v4"></script>
   </body>
 </html>

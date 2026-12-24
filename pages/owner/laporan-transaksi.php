@@ -23,7 +23,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/owner.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
-    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v1" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-document-v4" />
   </head>
   <body class="owner-page owner-report-page" data-role="Owner" data-page="transactions" data-title="Laporan Transaksi" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -39,9 +39,6 @@ $u = require_role('Owner');
                 <p class="eyebrow">RINGKASAN USAHA</p>
                 <h2 id="owner-report-title">Laporan Transaksi</h2>
               </div>
-              <button type="button" class="owner-pdf-button" data-owner-pdf="transactions" aria-label="Unduh laporan sebagai PDF">
-                <span aria-hidden="true">↓</span> Unduh PDF
-              </button>
             </div>
           </section>
           <section class="queue-toolbar owner-report-toolbar">
@@ -152,6 +149,18 @@ $u = require_role('Owner');
             <span class="sr-only" id="owner-report-result-count" hidden>0 data</span>
             <p class="owner-notice" id="owner-report-notice" role="status" aria-live="polite"></p>
           </section>
+          <section class="dashboard-section owner-pdf-card-section" aria-label="Unduh laporan transaksi">
+            <div class="owner-pdf-card">
+              <div class="owner-pdf-card-copy">
+                <p class="eyebrow">EKSPOR LAPORAN</p>
+                <h2>Unduh Laporan Transaksi</h2>
+                <p>Simpan ringkasan dan daftar transaksi sesuai filter yang sedang dipilih dalam format PDF.</p>
+              </div>
+              <button type="button" class="owner-pdf-button" data-owner-pdf="transactions" aria-label="Unduh laporan transaksi sebagai PDF">
+                <span aria-hidden="true">↓</span> Unduh PDF
+              </button>
+            </div>
+          </section>
         </main>
         <div data-component="footer"></div>
       </div>
@@ -177,8 +186,8 @@ $u = require_role('Owner');
         <div><span>Waktu Transaksi</span><strong id="owner-report-detail-created-at">-</strong></div>
       </div>
     </dialog>
-    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/components.js?v=20261224-owner-report-layout-v3"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
-    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v1"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-document-v4"></script>
   </body>
 </html>

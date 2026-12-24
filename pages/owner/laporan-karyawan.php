@@ -24,7 +24,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/payroll.css?v=20261217-owner-no-migration-v2" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
-    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v1" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-document-v4" />
   </head>
   <body class="owner-page owner-employee-page" data-role="Owner" data-page="employees" data-title="Laporan Karyawan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -38,9 +38,6 @@ $u = require_role('Owner');
                 <p class="eyebrow">RINGKASAN KARYAWAN</p>
                 <h2 id="owner-employee-title">Laporan Karyawan</h2>
               </div>
-              <button type="button" class="owner-pdf-button" data-owner-pdf="employees" aria-label="Unduh laporan sebagai PDF">
-                <span aria-hidden="true">↓</span> Unduh PDF
-              </button>
             </div>
           </section>
           <section class="owner-stats-toolbar owner-period-toolbar" aria-label="Filter periode laporan karyawan">
@@ -248,13 +245,25 @@ $u = require_role('Owner');
             <p class="owner-payroll-footnote">Catatan gaji dibuat saat Owner memvalidasi absensi yang memenuhi syarat. Tombol konfirmasi hanya mencatat pembayaran yang benar-benar sudah dilakukan; WASHUP tidak mengirim transfer bank secara otomatis.</p>
             <p class="payroll-message" id="payroll-message" role="status" aria-live="polite"></p>
           </section>
+          <section class="dashboard-section owner-pdf-card-section" aria-label="Unduh laporan karyawan">
+            <div class="owner-pdf-card">
+              <div class="owner-pdf-card-copy">
+                <p class="eyebrow">EKSPOR LAPORAN</p>
+                <h2>Unduh Laporan Karyawan</h2>
+                <p>Simpan rekap kehadiran, validasi absensi, dan penggajian sesuai periode yang dipilih dalam format PDF.</p>
+              </div>
+              <button type="button" class="owner-pdf-button" data-owner-pdf="employees" aria-label="Unduh laporan karyawan sebagai PDF">
+                <span aria-hidden="true">↓</span> Unduh PDF
+              </button>
+            </div>
+          </section>
         </main>
         <div data-component="footer"></div>
       </div>
     </div>
-    <script src="../../js/components.js?v=20261216-recent-newest"></script>
+    <script src="../../js/components.js?v=20261224-owner-report-layout-v3"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
     <script src="../../js/payroll.js?v=20261217-owner-no-migration-v2"></script>
-    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v1"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-document-v4"></script>
   </body>
 </html>
