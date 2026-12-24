@@ -13,9 +13,13 @@ WASHUP memiliki empat jenis akun. Setiap akun diarahkan ke halaman sesuai perann
 | **Admin** | Mengelola akun pengguna, data layanan dan tarif, shift, serta verifikasi absensi. |
 | **Kasir** | Mengelola antrean, membuat transaksi, memproses pembayaran, mencatat pengeluaran, dan melihat riwayat transaksi serta rekap absensi. |
 | **Petugas** | Melihat dashboard petugas, melakukan absensi masuk dan keluar, serta melihat rekap absensi. |
-| **Owner** | Melihat dashboard, mengatur jadwal shift, memantau laporan karyawan dan keuangan, melihat laporan transaksi, serta statistik layanan. |
+| **Owner** | Memvalidasi absensi yang sudah diverifikasi Admin, memantau penggajian harian, mengatur jadwal shift, melihat laporan transaksi, karyawan, dan keuangan, statistik layanan, serta mengunduh laporan dalam format PDF. |
 
 Selain fitur berdasarkan role, aplikasi juga menyediakan pencarian data pelanggan, pengelolaan status antrean, dan penyimpanan file pendukung seperti foto absensi serta bukti nota.
+
+### Ekspor laporan PDF
+
+Owner dapat menekan tombol **Unduh PDF** pada halaman Laporan Transaksi, Laporan Karyawan, dan Laporan Keuangan. Ekspor menggunakan dialog cetak browser; pilih **Save as PDF / Simpan sebagai PDF** untuk menyimpan laporan. Data yang dicetak mengikuti periode dan filter yang sedang diterapkan pada halaman.
 
 ## Teknologi yang digunakan
 
@@ -29,7 +33,7 @@ Selain fitur berdasarkan role, aplikasi juga menyediakan pencarian data pelangga
 
 ## Struktur database (PDM)
 
-Database WASHUP menggunakan PostgreSQL dan terdiri dari **14 tabel**.
+Database WASHUP menggunakan PostgreSQL dan terdiri dari **15 tabel**: 14 tabel dari skema utama (`sql/washup.sql`) dan satu tabel tambahan `penggajian_harian` dari migrasi (`sql/migrasi-penggajian.sql`). Diagram PDM di bawah juga mencerminkan kolom email pelanggan dan penanda email transaksi dari `sql/migrasi-email-pelanggan.sql`. Diagram ditulis menggunakan Mermaid agar relasi tabel dapat dibaca langsung di README tanpa file gambar terpisah.
 
 ```mermaid
 erDiagram
@@ -54,6 +58,10 @@ erDiagram
 
     KARYAWAN ||..o{ ABSENSI : melakukan
     SHIFT o|..o{ ABSENSI : menjadi_referensi
+
+    ABSENSI ||..o| PENGGAJIAN_HARIAN : menjadi_dasar
+    KARYAWAN ||..o{ PENGGAJIAN_HARIAN : menerima_gaji
+    KARYAWAN o|..o{ PENGGAJIAN_HARIAN : mencatat_pembayaran
 
     KARYAWAN ||..o{ PENGELUARAN : mencatat
 
@@ -193,6 +201,24 @@ erDiagram
         timestamp deleted_at
     }
 
+    PENGGAJIAN_HARIAN {
+        bigint id_penggajian PK
+        int id_absensi FK, UK
+        int id_karyawan FK, UK
+        int dibayar_oleh FK "nullable"
+        date tanggal_kerja UK
+        int gaji_pokok
+        int insentif_lembur
+        int potongan
+        int total_gaji
+        varchar(30) status_pembayaran
+        varchar(30) metode_pembayaran "nullable"
+        timestamp waktu_dibayar "nullable"
+        text catatan "nullable"
+        timestamp created_at
+        timestamp updated_at
+    }
+
     PENGELUARAN {
         int id_pengeluaran PK
         int id_karyawan FK
@@ -228,19 +254,26 @@ erDiagram
 | `karyawan` dan `shift` → `jadwal_shift` | Menyimpan jadwal kerja karyawan. `id_shift` boleh kosong untuk menandai hari libur. |
 | `karyawan` dan `shift` → `jadwal_shift_terbit` | Menyimpan salinan jadwal yang telah diterbitkan untuk ditampilkan kepada Owner. |
 | `karyawan` dan `shift` → `absensi` | Menyimpan catatan absensi karyawan beserta shift yang terkait, bila ada. |
+| `absensi` → `penggajian_harian` | Satu absensi dapat memiliki nol atau satu catatan penggajian; setiap catatan penggajian wajib merujuk ke satu absensi. |
+| `karyawan` → `penggajian_harian` melalui `id_karyawan` | Menunjukkan karyawan penerima gaji; satu karyawan dapat memiliki banyak catatan penggajian harian. |
+| `karyawan` → `penggajian_harian` melalui `dibayar_oleh` | Menunjukkan karyawan yang mencatat pembayaran. Kolom ini boleh kosong sampai pembayaran dicatat. |
 | `karyawan` → `pengeluaran` | Mencatat karyawan yang memasukkan data pengeluaran. |
 
 Tabel `jadwal_terbit_minggu` ditampilkan tanpa garis relasi karena pada `sql/washup.sql` tabel tersebut hanya memiliki primary key `minggu_mulai` dan belum memiliki foreign key ke tabel lain. Diagram mengikuti constraint yang benar-benar didefinisikan pada file SQL, bukan menambahkan relasi berdasarkan perkiraan.
 
-Beberapa unique index tambahan yang diterapkan pada skema adalah:
+Aturan unik tambahan pada skema diterapkan sebagai berikut:
 
-- `karyawan.username` untuk username aktif.
+- `karyawan.username` untuk mencegah username duplikat pada akun yang belum dihapus.
 - `antrean(tanggal_antrean, nomor_antrean)` untuk mencegah nomor antrean ganda pada tanggal yang sama.
-- `transaksi.no_transaksi` untuk nomor transaksi aktif.
+- `transaksi.no_transaksi` untuk mencegah nomor transaksi aktif menjadi duplikat.
 - `jadwal_shift(id_karyawan, tanggal)` dan `jadwal_shift_terbit(id_karyawan, tanggal)` agar satu karyawan hanya memiliki satu data jadwal per tanggal pada masing-masing tabel.
 - `absensi(id_karyawan, tanggal_absensi)` agar satu karyawan hanya memiliki satu data absensi per hari.
+- `penggajian_harian.id_absensi` agar satu absensi hanya memiliki satu catatan penggajian.
+- `penggajian_harian(id_karyawan, tanggal_kerja)` agar satu karyawan hanya memiliki satu catatan penggajian pada tanggal kerja yang sama.
 
-Semua unique index tersebut menggunakan kondisi `WHERE deleted_at IS NULL`, kecuali primary key gabungan pada `antrean_karyawan` dan primary key `minggu_mulai` pada `jadwal_terbit_minggu`.
+Unique index pada username, antrean, transaksi, jadwal shift, jadwal shift terbit, dan absensi menggunakan kondisi `WHERE deleted_at IS NULL`. Dua aturan unik pada `penggajian_harian` merupakan constraint `UNIQUE` biasa, tanpa kondisi soft delete. Tabel `antrean_karyawan` menggunakan primary key gabungan, sedangkan `jadwal_terbit_minggu` menggunakan `minggu_mulai` sebagai primary key.
+
+Tabel `penggajian_harian` juga memiliki index untuk `tanggal_kerja`, `id_karyawan`, dan `status_pembayaran` agar pencarian laporan berdasarkan periode, karyawan, atau status pembayaran dapat dilakukan lebih efisien.
 
 ## Struktur folder
 
@@ -248,22 +281,25 @@ Berikut bagian utama dari source code WASHUP.
 
 ```text
 PBL_Semester3/
-├── api/                         # Endpoint untuk antrean, transaksi, file, dan sinkronisasi
+├── api/
+│   ├── payroll.php              # Endpoint rekap dan proses penggajian
+│   ├── antrean.php              # Endpoint pengelolaan antrean
+│   ├── transaksi.php            # Endpoint transaksi
+│   ├── file.php                 # Endpoint file
+│   └── sync.php                 # Sinkronisasi data aplikasi
 ├── assets/                      # Logo dan favicon aplikasi
 ├── config/
 │   └── config.php               # Konfigurasi dasar dan pembacaan environment variable
-├── css/                         # File stylesheet untuk setiap bagian aplikasi
+├── css/                         # File stylesheet, termasuk tampilan payroll dan ekspor PDF Owner
 ├── includes/
 │   ├── auth.php                 # Sesi login, role, dan pemeriksaan hak akses
 │   ├── db.php                   # Koneksi PostgreSQL dan pemuatan konfigurasi
 │   ├── files.php                # Upload file dan pembuatan URL file
 │   ├── hydrate.php              # Mengambil data awal untuk ditampilkan pada halaman
 │   ├── mailer.php               # Pengiriman email menggunakan PHPMailer
+│   ├── payroll.php              # Perhitungan dan pengelolaan penggajian harian
 │   └── security.php             # Header dan pengaturan keamanan aplikasi
-├── js/
-│   ├── app.js                   # Inisialisasi dan interaksi aplikasi
-│   ├── components.js            # Komponen antarmuka
-│   └── store.js                 # Pengelolaan data pada sisi browser dan sinkronisasi
+├── js/                          # JavaScript aplikasi, termasuk penggajian dan ekspor PDF Owner
 ├── pages/
 │   ├── admin/                   # Halaman Admin
 │   ├── kasir/                   # Halaman Kasir
@@ -271,9 +307,10 @@ PBL_Semester3/
 │   └── owner/                   # Halaman Owner
 ├── sql/
 │   ├── demo/                    # Data contoh
-│   ├── migrasi-email-pelanggan.sql # Migrasi untuk perubahan data email pelanggan
+│   ├── migrasi-email-pelanggan.sql # Migrasi kolom email pelanggan dan penanda email transaksi
+│   ├── migrasi-penggajian.sql   # Migrasi tabel penggajian harian
 │   ├── seed.php                 # Membuat akun awal melalui terminal
-│   └── washup.sql               # Struktur database untuk instalasi baru
+│   └── washup.sql               # Struktur 14 tabel utama untuk instalasi baru
 ├── uploads/                     # Penyimpanan file saat menggunakan driver lokal
 ├── index.php                    # Halaman utama
 ├── import-demo.php              # Memuat data demo
@@ -348,12 +385,14 @@ Untuk database PostgreSQL yang masih kosong:
 
 1. Buat database atau branch baru.
 2. Buka SQL Editor pada database tersebut.
-3. Jalankan isi file `sql/washup.sql`.
-4. Pastikan konfigurasi aplikasi mengarah ke database yang sama.
+3. Jalankan isi file `sql/washup.sql` untuk membuat 14 tabel utama.
+4. Jalankan `sql/migrasi-email-pelanggan.sql` untuk memastikan constraint email pelanggan dan kolom penanda email transaksi tersedia. Migrasi ini menggunakan `IF NOT EXISTS` dan pemeriksaan constraint agar aman dijalankan ulang.
+5. Jalankan `sql/migrasi-penggajian.sql` untuk membuat tabel `penggajian_harian` beserta constraint dan index-nya.
+6. Pastikan konfigurasi aplikasi mengarah ke database yang sama.
 
-File `sql/washup.sql` berisi struktur tabel utama seperti karyawan, pelanggan, kendaraan, antrean, layanan, transaksi, shift, absensi, dan pengeluaran.
+Setelah ketiga file SQL tersebut diterapkan, skema database WASHUP memiliki 15 tabel.
 
-**Catatan:** jangan menjalankan ulang seluruh `sql/washup.sql` pada database yang sudah digunakan dan berisi data. Untuk database yang sudah berjalan, periksa kebutuhan perubahan skema terlebih dahulu dan gunakan migrasi yang sesuai.
+**Catatan:** jangan menjalankan ulang seluruh `sql/washup.sql` pada database yang sudah digunakan dan berisi data. Untuk database yang sudah berjalan, periksa struktur aktual terlebih dahulu dan jalankan hanya migrasi yang memang belum diterapkan. Migrasi penggajian tidak perlu dijalankan ulang jika tabel `penggajian_harian` sudah tersedia dengan struktur yang sesuai.
 
 ### 5. Buat akun awal
 

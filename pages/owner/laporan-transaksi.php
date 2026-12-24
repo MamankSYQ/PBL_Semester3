@@ -23,6 +23,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/owner.css" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v1" />
   </head>
   <body class="owner-page owner-report-page" data-role="Owner" data-page="transactions" data-title="Laporan Transaksi" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -33,9 +34,14 @@ $u = require_role('Owner');
 
         <main class="dashboard-main admin-main owner-report-main">
           <section class="dashboard-welcome" aria-labelledby="owner-report-title">
-            <div>
-              <p class="eyebrow">RINGKASAN USAHA</p>
-              <h2 id="owner-report-title">Laporan Transaksi</h2>
+            <div class="owner-report-title-row">
+              <div>
+                <p class="eyebrow">RINGKASAN USAHA</p>
+                <h2 id="owner-report-title">Laporan Transaksi</h2>
+              </div>
+              <button type="button" class="owner-pdf-button" data-owner-pdf="transactions" aria-label="Unduh laporan sebagai PDF">
+                <span aria-hidden="true">↓</span> Unduh PDF
+              </button>
             </div>
           </section>
           <section class="queue-toolbar owner-report-toolbar">
@@ -173,5 +179,6 @@ $u = require_role('Owner');
     </dialog>
     <script src="../../js/components.js?v=20261216-recent-newest"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v1"></script>
   </body>
 </html>

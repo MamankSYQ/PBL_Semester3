@@ -23,6 +23,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/owner.css?v=20261122-owner-period-filters-v8" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v1" />
   </head>
   <body class="owner-page owner-finance-page" data-role="Owner" data-page="finance" data-title="Laporan Keuangan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -31,9 +32,14 @@ $u = require_role('Owner');
         <div data-component="topbar"></div>
         <main class="dashboard-main admin-main owner-finance-main">
           <section class="dashboard-welcome" aria-labelledby="owner-finance-title">
-            <div>
-              <p class="eyebrow">RINGKASAN KEUANGAN</p>
-              <h2 id="owner-finance-title">Laporan Keuangan</h2>
+            <div class="owner-report-title-row">
+              <div>
+                <p class="eyebrow">RINGKASAN KEUANGAN</p>
+                <h2 id="owner-finance-title">Laporan Keuangan</h2>
+              </div>
+              <button type="button" class="owner-pdf-button" data-owner-pdf="finance" aria-label="Unduh laporan sebagai PDF">
+                <span aria-hidden="true">↓</span> Unduh PDF
+              </button>
             </div>
           </section>
           <section class="owner-stats-toolbar owner-period-toolbar" aria-label="Filter periode laporan keuangan">
@@ -147,5 +153,6 @@ $u = require_role('Owner');
     </div>
     <script src="../../js/components.js?v=20261216-recent-newest"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v1"></script>
   </body>
 </html>

@@ -1,0 +1,306 @@
+/* WASHUP - Owner report PDF export (native browser Save as PDF) */
+.owner-report-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.owner-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #b7d3df;
+  border-radius: 9px;
+  background: #e8f5fa;
+  color: #16465a;
+  padding: 9px 14px;
+  font: 600 13px/1.2 "Open Sans", sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease;
+}
+
+.owner-pdf-button:hover {
+  background: #d7edf5;
+  border-color: #79b7cc;
+}
+
+.owner-pdf-button span {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.owner-print-heading {
+  display: none;
+}
+
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #172b34 !important;
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 9pt !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: visible !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-component="sidebar"],
+  [data-component="topbar"],
+  [data-component="footer"],
+  .owner-pdf-button,
+  .owner-report-toolbar,
+  .owner-period-toolbar,
+  .payroll-period-filter,
+  .owner-payroll-actions,
+  .owner-notice,
+  .payroll-message,
+  dialog,
+  .owner-report-table th:last-child,
+  .owner-report-table td:last-child,
+  .owner-validation-table th:last-child,
+  .owner-validation-table td:last-child,
+  .owner-payroll-table th:last-child,
+  .owner-payroll-table td:last-child {
+    display: none !important;
+  }
+
+  .dashboard-shell,
+  .dashboard-content,
+  .dashboard-main,
+  .admin-main,
+  .owner-report-main,
+  .owner-finance-main,
+  .owner-employee-main {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  .owner-print-heading {
+    display: block !important;
+    margin: 0 0 16pt !important;
+    padding: 0 0 10pt !important;
+    border-bottom: 2px solid #1d7188 !important;
+    color: #172b34 !important;
+  }
+
+  .owner-print-brand {
+    margin-bottom: 5pt !important;
+    color: #26738a !important;
+    font-size: 9pt !important;
+    font-weight: 700 !important;
+    letter-spacing: 1.2pt !important;
+  }
+
+  .owner-print-heading h1 {
+    margin: 0 0 4pt !important;
+    color: #173e4e !important;
+    font-size: 21pt !important;
+    line-height: 1.2 !important;
+  }
+
+  .owner-print-heading p {
+    margin: 2pt 0 !important;
+    color: #526b76 !important;
+    font-size: 9pt !important;
+  }
+
+  .dashboard-welcome,
+  .dashboard-section,
+  .summary-card,
+  .payroll-summary-card,
+  .owner-payment-method-grid > div {
+    margin: 0 0 10pt !important;
+    padding: 9pt !important;
+    border: 1px solid #d9e5ea !important;
+    border-radius: 5pt !important;
+    background: #fff !important;
+    break-inside: avoid-page;
+  }
+
+  .dashboard-welcome {
+    display: none !important;
+  }
+
+  .dashboard-section {
+    break-inside: auto !important;
+  }
+
+  .section-heading,
+  .owner-payroll-heading {
+    margin-bottom: 7pt !important;
+  }
+
+  .eyebrow {
+    color: #347d91 !important;
+    font-size: 7pt !important;
+    letter-spacing: .8pt !important;
+  }
+
+  h2,
+  .section-heading h2 {
+    color: #173e4e !important;
+    font-size: 13pt !important;
+  }
+
+  .summary-grid,
+  .owner-employee-summary-grid,
+  .owner-finance-summary-grid,
+  .owner-report-summary-grid,
+  .payroll-summary-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 7pt !important;
+    margin: 0 0 10pt !important;
+  }
+
+  .summary-card,
+  .payroll-summary-card {
+    min-width: 0 !important;
+    padding: 8pt !important;
+    background: #f4f9fb !important;
+  }
+
+  .summary-card-top,
+  .summary-icon-box {
+    display: none !important;
+  }
+
+  .summary-card p,
+  .payroll-summary-card span {
+    margin: 0 0 4pt !important;
+    color: #526b76 !important;
+    font-size: 8pt !important;
+  }
+
+  .summary-card strong,
+  .payroll-summary-card strong {
+    color: #17627a !important;
+    font-size: 13pt !important;
+  }
+
+  .queue-table-wrap,
+  .owner-report-table-wrap,
+  .owner-finance-table-wrap,
+  .owner-employee-table-wrap,
+  .owner-payroll-table-wrap {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+  }
+
+  table,
+  .queue-full-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    font-size: 7.5pt !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  th {
+    background: #e7f2f6 !important;
+    color: #16465a !important;
+    font-size: 7pt !important;
+    font-weight: 700 !important;
+    white-space: normal !important;
+  }
+
+  th,
+  td {
+    padding: 5pt 6pt !important;
+    border-bottom: 1px solid #dbe6ea !important;
+    color: #263d47 !important;
+    vertical-align: top !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .owner-payroll-footnote,
+  .owner-payroll-note {
+    color: #526b76 !important;
+    font-size: 7.5pt !important;
+  }
+
+  .owner-payment-method-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8pt !important;
+  }
+
+  .owner-payment-method-grid > div {
+    display: flex !important;
+    justify-content: space-between !important;
+    gap: 10pt !important;
+    margin: 0 !important;
+    background: #f4f9fb !important;
+  }
+
+  .queue-empty {
+    display: block !important;
+    margin: 5pt 0 !important;
+    padding: 8pt !important;
+    color: #526b76 !important;
+    border: 1px dashed #c8d8de !important;
+    background: #fff !important;
+  }
+
+  .queue-empty[hidden],
+  [hidden] {
+    display: none !important;
+  }
+
+  .owner-payroll-section,
+  .owner-validation-section,
+  .owner-employee-detail-section,
+  .owner-finance-section,
+  .owner-report-methods,
+  .owner-report-table-section {
+    break-inside: auto !important;
+  }
+
+  .owner-employee-detail-section,
+  .owner-validation-section,
+  .owner-payroll-section,
+  .owner-finance-section,
+  .owner-report-table-section {
+    page-break-before: auto !important;
+  }
+}
