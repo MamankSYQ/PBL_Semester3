@@ -24,7 +24,7 @@ $u = require_role('Owner');
     <link rel="stylesheet" href="../../css/payroll.css?v=20261217-owner-no-migration-v2" />
     <link rel="stylesheet" href="../../css/sidebar-collapse.css" />
     <link rel="stylesheet" href="../../css/compact.css?v=20261216-recent-newest" />
-    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-document-v4" />
+    <link rel="stylesheet" href="../../css/owner-pdf.css?v=20261224-owner-pdf-v5" />
   </head>
   <body class="owner-page owner-employee-page" data-role="Owner" data-page="employees" data-title="Laporan Karyawan" data-logout-id="owner-logout">
     <div class="dashboard-shell">
@@ -253,7 +253,7 @@ $u = require_role('Owner');
                 <p>Simpan rekap kehadiran, validasi absensi, dan penggajian sesuai periode yang dipilih dalam format PDF.</p>
               </div>
               <button type="button" class="owner-pdf-button" data-owner-pdf="employees" aria-label="Unduh laporan karyawan sebagai PDF">
-                <span aria-hidden="true">↓</span> Unduh PDF
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M12 18v-6M9 15l3 3 3-3"/></svg> Unduh PDF
               </button>
             </div>
           </section>
@@ -264,6 +264,6 @@ $u = require_role('Owner');
     <script src="../../js/components.js?v=20261224-owner-report-layout-v3"></script>
     <script src="../../js/app.js?v=20261216-recent-newest"></script>
     <script src="../../js/payroll.js?v=20261217-owner-no-migration-v2"></script>
-    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-document-v4"></script>
+    <script src="../../js/owner-pdf-export.js?v=20261224-owner-pdf-v5"></script>
   </body>
 </html>

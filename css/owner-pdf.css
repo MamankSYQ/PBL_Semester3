@@ -8,45 +8,64 @@
 
 .owner-pdf-button {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid #b7d3df;
-  border-radius: 9px;
-  background: #e8f5fa;
-  color: #16465a;
-  padding: 9px 14px;
+  min-height: 42px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #246b82;
+  color: #fff;
   font: 600 13px/1.2 "Open Sans", sans-serif;
-  cursor: pointer;
   white-space: nowrap;
-  transition: background .18s ease, border-color .18s ease;
+  cursor: pointer;
+  transition: background .18s ease;
 }
 
 .owner-pdf-button:hover {
-  background: #d7edf5;
-  border-color: #79b7cc;
+  background: #16465a;
 }
 
-.owner-pdf-button span {
-  font-size: 17px;
-  line-height: 1;
+.owner-pdf-button:focus-visible {
+  outline: 3px solid #79b7cc;
+  outline-offset: 2px;
 }
 
-/* Kartu ekspor PDF ditempatkan terpisah di bagian paling bawah laporan. */
-.owner-pdf-card-section {
-  margin-top: 18px;
+.owner-pdf-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Kartu ekspor: lebar dan tinggi mengikuti isinya. */
+:root:root body main .dashboard-section.owner-pdf-card-section {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: fit-content !important;
+  max-width: 100%;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 18px 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .owner-pdf-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 20px 22px;
+  gap: 28px;
+  padding: 18px 20px;
   border: 1px solid #d4e6ed;
-  border-left: 4px solid #36849a;
   border-radius: 14px;
-  background: #f4fafc;
+  background: #fff;
 }
 
 .owner-pdf-card-copy {
@@ -54,32 +73,22 @@
 }
 
 .owner-pdf-card-copy .eyebrow {
-  margin: 0 0 5px;
-  color: #347d91;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .08em;
+  display: none;
 }
 
 .owner-pdf-card-copy h2 {
-  margin: 0 0 5px;
+  margin: 0 0 4px;
   color: #16465a;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .owner-pdf-card-copy p:last-child {
-  max-width: 720px;
+  max-width: 460px;
   margin: 0;
   color: #66808b;
   font-size: 13px;
-  line-height: 1.55;
-}
-
-.owner-pdf-card .owner-pdf-button {
-  flex: 0 0 auto;
-  min-height: 42px;
-  padding: 10px 17px;
+  line-height: 1.5;
 }
 
 /* Kontrol jumlah data tetap di atas tabel, navigasi halaman berada di bawah tabel. */
@@ -116,7 +125,7 @@
 
 @page {
   size: A4 landscape;
-  margin: 13mm 12mm 14mm;
+  margin: 0;
 }
 
 @media print {
@@ -150,34 +159,37 @@
     font-size: 8.5pt !important;
   }
 
-  .pdf-report-header {
-    margin: 0 0 15pt !important;
-    padding: 0 0 10pt !important;
-    border-bottom: 1.5pt solid #222 !important;
-    text-align: center !important;
+  .pdf-page {
+    width: 100% !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-collapse: collapse !important;
+    table-layout: fixed !important;
   }
 
-  .pdf-report-brand {
-    margin: 0 0 4pt !important;
-    color: #111 !important;
-    font-size: 9pt !important;
-    font-weight: 700 !important;
-    letter-spacing: .7pt !important;
+  .pdf-page > * > tr > td {
+    border: 0 !important;
+    background: #fff !important;
   }
 
-  .pdf-report-header h1 {
-    margin: 0 0 4pt !important;
+  .pdf-page-space {
+    height: 12mm !important;
+    padding: 0 !important;
+  }
+
+  .pdf-page-body {
+    padding: 0 12mm !important;
+  }
+
+  .pdf-report-title {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto 14pt !important;
     color: #111 !important;
     font-size: 16pt !important;
-    line-height: 1.25 !important;
     font-weight: 700 !important;
-  }
-
-  .pdf-report-period,
-  .pdf-report-date {
-    margin: 2pt 0 !important;
-    color: #333 !important;
-    font-size: 8pt !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
   }
 
   .pdf-report-section {
@@ -185,17 +197,6 @@
     padding: 0 !important;
     break-inside: auto !important;
     page-break-inside: auto !important;
-  }
-
-  .pdf-report-section-title {
-    margin: 0 0 6pt !important;
-    padding: 0 0 4pt !important;
-    border-bottom: .7pt solid #444 !important;
-    color: #111 !important;
-    font-size: 10pt !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: .3pt !important;
   }
 
   .pdf-report-data-table,
@@ -209,8 +210,8 @@
   }
 
   .pdf-report-summary-table {
-    width: 70% !important;
-    max-width: 720px !important;
+    width: 100% !important;
+    max-width: none !important;
   }
 
   .pdf-report-data-table thead {
@@ -257,12 +258,4 @@
     color: #444 !important;
   }
 
-  .pdf-report-footer {
-    margin: 16pt 0 0 !important;
-    padding: 6pt 0 0 !important;
-    border-top: .6pt solid #777 !important;
-    color: #555 !important;
-    font-size: 7pt !important;
-    text-align: center !important;
-  }
 }

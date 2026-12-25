@@ -17,33 +17,6 @@
     return value || fallback;
   };
 
-  const selectedText = (selector, fallback = "Semua periode") => {
-    const element = document.querySelector(selector);
-    const option = element?.selectedOptions?.[0];
-    return String(option?.textContent || element?.value || fallback).trim();
-  };
-
-  const getPeriod = () => {
-    if (reportType === "transactions") {
-      const period = selectedText("#owner-report-period", "Semua");
-      const search = document.querySelector("#owner-report-search")?.value?.trim();
-      return search ? `${period} | Pencarian: ${search}` : period;
-    }
-
-    if (reportType === "finance") {
-      return `${selectedText("#owner-finance-month", "Semua bulan")} ${selectedText("#owner-finance-year", "Semua tahun")}`;
-    }
-
-    const attendancePeriod = `${selectedText("#owner-employee-month", "Semua bulan")} ${selectedText("#owner-employee-year", "Semua tahun")}`;
-    const validationPeriod = document.querySelector("#owner-validation-section [data-period-label]")?.textContent?.replace(/^Menampilkan:\s*/i, "").trim();
-    const payrollPeriod = document.querySelector("#owner-payroll-section [data-period-label]")?.textContent?.replace(/^Menampilkan:\s*/i, "").trim();
-    return [
-      `Rekap kehadiran: ${attendancePeriod}`,
-      validationPeriod ? `Validasi: ${validationPeriod}` : "",
-      payrollPeriod ? `Penggajian: ${payrollPeriod}` : "",
-    ].filter(Boolean).join(" | ");
-  };
-
   const makeElement = (tag, className, text) => {
     const element = document.createElement(tag);
     if (className) element.className = className;
@@ -64,17 +37,6 @@
     return root;
   };
 
-  const addDocumentHeader = (root, title, period, now) => {
-    const header = makeElement("header", "pdf-report-header");
-    header.append(
-      makeElement("p", "pdf-report-brand", "WASHUP · MAJU BERSAMA CAR WASH 2"),
-      makeElement("h1", "", title.toUpperCase()),
-      makeElement("p", "pdf-report-period", `Periode: ${period}`),
-      makeElement("p", "pdf-report-date", `Dicetak pada: ${now.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" })}`),
-    );
-    root.append(header);
-  };
-
   const addSummaryTable = (root, title, selectors) => {
     const values = selectors
       .map(([label, selector]) => ({ label, value: textOf(selector, "0") }))
@@ -82,7 +44,6 @@
     if (!values.length) return;
 
     const section = makeElement("section", "pdf-report-section");
-    section.append(makeElement("h2", "pdf-report-section-title", title));
     const table = makeElement("table", "pdf-report-summary-table");
     const tbody = document.createElement("tbody");
     values.forEach(({ label, value }) => {
@@ -101,7 +62,6 @@
     if (!cards.length) return;
 
     const section = makeElement("section", "pdf-report-section");
-    section.append(makeElement("h2", "pdf-report-section-title", title));
     const table = makeElement("table", "pdf-report-summary-table");
     const tbody = document.createElement("tbody");
 
@@ -120,13 +80,6 @@
     root.append(section);
   };
 
-  const getTableHeading = (tbody) => {
-    const section = tbody.closest("section");
-    return section?.querySelector(".section-heading h2")?.textContent?.trim()
-      || section?.querySelector("h2")?.textContent?.trim()
-      || "Rincian Data";
-  };
-
   const addDataTable = (root, tbodyId, options = {}) => {
     const sourceBody = document.getElementById(tbodyId);
     const sourceTable = sourceBody?.closest("table");
@@ -138,7 +91,6 @@
     if (!headers.length) return;
 
     const section = makeElement("section", "pdf-report-section");
-    section.append(makeElement("h2", "pdf-report-section-title", options.title || getTableHeading(sourceBody)));
 
     const table = makeElement("table", "pdf-report-data-table");
     const thead = document.createElement("thead");
@@ -182,7 +134,6 @@
     const sourceItems = [...document.querySelectorAll(".owner-payment-method-grid > div")];
     if (!sourceItems.length) return;
     const section = makeElement("section", "pdf-report-section");
-    section.append(makeElement("h2", "pdf-report-section-title", "Rincian Pembayaran Lunas"));
     const table = makeElement("table", "pdf-report-summary-table");
     const tbody = document.createElement("tbody");
     sourceItems.forEach((item) => {
@@ -262,15 +213,25 @@
   const buildReport = () => {
     const root = createDocumentRoot();
     const title = reportTitles[reportType] || "Laporan WASHUP";
-    const period = getPeriod();
-    const now = new Date();
-    addDocumentHeader(root, title, period, now);
+    // Margin kertas 0 agar header/footer bawaan browser (tanggal, judul, URL, halaman) hilang.
+    // Jarak tepi dibuat oleh tabel pembungkus; thead/tfoot-nya berulang di setiap halaman.
+    const page = makeElement("table", "pdf-page");
+    const body = makeElement("td", "pdf-page-body");
+    [["thead", makeElement("td", "pdf-page-space")], ["tbody", body], ["tfoot", makeElement("td", "pdf-page-space")]]
+      .forEach(([tag, cell]) => {
+        const group = document.createElement(tag);
+        const row = document.createElement("tr");
+        row.append(cell);
+        group.append(row);
+        page.append(group);
+      });
+    root.append(page);
+    body.append(makeElement("h1", "pdf-report-title", title.toUpperCase()));
 
-    if (reportType === "transactions") buildTransactionReport(root);
-    else if (reportType === "employees") buildEmployeeReport(root);
-    else if (reportType === "finance") buildFinanceReport(root);
+    if (reportType === "transactions") buildTransactionReport(body);
+    else if (reportType === "employees") buildEmployeeReport(body);
+    else if (reportType === "finance") buildFinanceReport(body);
 
-    root.append(makeElement("p", "pdf-report-footer", "Dokumen ini dihasilkan dari sistem WASHUP · Maju Bersama Car Wash 2."));
     return { root, title };
   };
 
